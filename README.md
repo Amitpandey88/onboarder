@@ -51,14 +51,14 @@ Core analysis runs on your machine with no account and no telemetry. Optional AI
 | **Offline Explorer** | `onboarder explore .` | Script-free interactive browsing, maps, blast radius | `update` command |
 | **Web Workspace** | `onboarder start` | Interactive maps, Change Stack, Review, Fixes, Triage, Monaco | **Updates** drawer + landing banner |
 | **macOS App (Preview)** | [Download `.dmg` / `.zip`](https://github.com/Amitpandey88/onboarder/releases/tag/macos-v0.1.7) | Multi-window projects, embedded PTY/Chat terminals, Keychain | GitHub Releases (`macos-v*`), SHA-256 & `codesign` swap |
-| **MCP Server** | `onboarder mcp` | Exposing 17 local tools & Change Stack projections to AI IDEs | Managed via `onboarder update` |
+| **MCP Server** | `onboarder mcp` | Exposing 18 local tools & Change Stack projections to AI IDEs | Managed via `onboarder update` |
 | **VS Code Extension** | `integrations/vscode/` | Editor-side PR triage & repository checks | Uses installed `onboarder` CLI |
 
 ---
 
 ## ⚡ Quickstart
 
-### Install & Run CLI / Web UI (`v1.5.0`)
+### Install the CLI and web workspace
 
 ```bash
 # Install globally from npm (Node.js 20+, zero runtime dependencies)
@@ -78,35 +78,42 @@ onboarder update
 ```
 
 <details>
-<summary>Install or run from source</summary>
+<summary>Run Onboarder 2.0.0 from GitHub</summary>
 
 ```bash
-git clone https://github.com/Amitpandey88/onboarder.git
+git clone --branch v2.0.0 https://github.com/Amitpandey88/onboarder.git
 cd onboarder
 npm ci --ignore-scripts
 npm run build
-npm start
+node bin/onboarder.js start
 ```
 
 Compiled artifacts live in `cli/`, `server/`, `shared/`, and `public/js/`; canonical TypeScript source lives in `src/`. Use `npm run dev` during active development.
 
 </details>
 
-### Repository companion preview
+### What’s new in 2.0.0
+
+- **My GitHub repositories.** Open the picker on Project Home or run `onboarder github browse`. Filter repositories by name or description and sign in through GitHub CLI if prompted.
+- **Your own Telegram bot.** In **System → Telegram**, add a BotFather token and pair your private chat. Browse repositories, read docs, get explanations, and view dependency graphs as images. GitHub account access is opt-in.
+- **AI Connection.** Continue with Hermes or choose an API-key provider. Fetch models and select one. Custom OpenAI-compatible endpoints accept a URL and key and support manual model entry.
+- **Build and review handoffs.** Create a brief for a file or declaration in Explore, or export a review prompt with Change Stack context tied to the selected comparison.
+
+Use the tagged checkout above for 2.0.0. The global npm command installs the version currently marked `latest`. See the [release notes](docs/RELEASE_2.0.0.md) and [setup guide](docs/PROJECT_COMPANION.md).
 
 
-### Apple Silicon Mac App (`macos-v0.1.7`)
+### Apple Silicon Mac app
 
-Download the preview DMG or ZIP from [macos-v0.1.7](https://github.com/Amitpandey88/onboarder/releases/tag/macos-v0.1.7) (Apple Silicon, macOS 14+, bundles isolated Node `24.20.0`, `npm`, `onboarder`, and shell/chat PTY terminals).
+For the 2.0.0 workspace, [build the Mac app from the tagged source](integrations/macos/README.md). Download the prebuilt 0.1.7 preview with core 1.5.0 from [macos-v0.1.7](https://github.com/Amitpandey88/onboarder/releases/tag/macos-v0.1.7) (Apple Silicon, macOS 14+, bundles isolated Node `24.20.0`, `npm`, `onboarder`, and shell/chat PTY terminals).
 
 > [!NOTE]
 > The macOS preview is ad-hoc signed and not notarized; Gatekeeper may warn on first launch when opened outside a signed Developer ID flow. Starting in `macos-v0.1.7`, the app includes in-app release checking, `SHA256SUMS` + code-signature verification, and atomic `.app` updates (with verified `.dmg` download fallback when running from source or under App Translocation).
 
 ---
 
-## 🔄 What's New in v1.5.0 & Mac v0.1.7
+## Updates
 
-Release **1.5.0** and **macos-v0.1.7** add end-to-end **update detection and controlled self-updates** across every Onboarder surface:
+The CLI and web workspace check for releases on npm. The Mac preview checks GitHub for separate `macos-v*` builds.
 
 - **CLI (`onboarder update`)**: `onboarder update`, `onboarder update check`, and `onboarder update install` check npm with a 12-hour cache, verify Node engine compatibility, explain install methods (`npm-global`, `npm-local`, `npx`, `source`), ask confirmation in TTY, and run pinned `npm install -g codebase-onboarder@<ver> --ignore-scripts`. Also surfaced in `status`, `doctor`, `start`, `/update`, and explorer `update`.
 - **Web UI & Server API**: New topbar status indicator (`#updateBtn`), dismissible Project Home banner, live **Updates** drawer with SSE streaming install logs, release notes, auto-check toggle (`config.updateCheck`), and **Restart & reload**. Endpoints (`GET /api/update`, `POST /api/update/install`, `POST /api/update/restart`) enforce same-origin checks and self-hosted owner authentication.

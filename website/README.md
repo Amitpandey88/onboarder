@@ -14,6 +14,18 @@ It has no runtime package dependencies or application server.
   search targets, and complete command/tool coverage.
 - `extract-reference.mjs`: updates reference metadata from a compiled checkout.
 
+## 2.0.0 documentation
+
+The [2.0.0 changelog](https://onboarder.amit.codes/docs/changelog/) covers the
+GitHub repository picker, Telegram setup, API-key model discovery, and
+feature briefs. The [installation guide](https://onboarder.amit.codes/docs/installation/)
+links the exact GitHub tag. The homepage npm command follows npm’s `latest`
+tag, and the prebuilt Mac download is versioned separately.
+
+Build revision `20261130-v200` retains the live site’s navigation and responsive
+styles. Validation checked 42 HTML pages, 3,761 links and assets, and 322 search
+targets. The deployed homepage and changelog passed at 390 px and 1440 px.
+
 ## Build and preview
 
 ```sh

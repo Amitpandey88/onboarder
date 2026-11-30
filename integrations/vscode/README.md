@@ -4,8 +4,8 @@ Use the command palette to inspect a repository, retrieve evidence for a selecti
 review changes, open onboarding journeys, or open the web workspace. Analysis runs
 through your local CLI. No AI provider is invoked by these editor commands.
 
-Build a VSIX with npm run editor:package from the Onboarder project, then use
-VS Code's Extensions: Install from VSIX command. For a source build,
+Use the 2.0.0 CLI from the tagged Onboarder checkout. Build the VSIX with
+`npm run editor:package` from the repository root, then run **Extensions: Install from VSIX** in VS Code. For a source build,
 set onboarder.cliPath to its absolute bin/onboarder.js path. On Windows this
 setting is required. The CLI must include the intelligence commands.
 
