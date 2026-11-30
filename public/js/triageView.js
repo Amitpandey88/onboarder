@@ -169,7 +169,7 @@ export function renderTriage(container, context) {
             error.hidden = false;
             return;
         }
-        const settings = getSettings(false), provider = settings.connection === 'hermes' ? { connection: 'hermes' } : { connection: 'api', baseUrl: settings.baseUrl, model: settings.model, apiKey: settings.apiKey };
+        const settings = getSettings(false), provider = settings.connection === 'hermes' ? { connection: 'hermes' } : { connection: 'api', apiProvider: settings.apiProvider, baseUrl: settings.baseUrl, model: settings.model, apiKey: settings.apiKey };
         const priority = container.querySelector('[data-urgency]')?.value;
         const reason = container.querySelector('[data-urgency-reason]')?.value;
         if (urgency && priority && !reason?.trim()) {

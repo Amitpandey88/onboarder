@@ -28,3 +28,7 @@ plan.md
 /public/*.d.ts
 /public/*.map
 /public/js/
+
+# Credentials for the locally configured Telegram gateway.
+*.telegram.json
+*.telegram.json.*.tmp

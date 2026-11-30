@@ -395,13 +395,13 @@ export declare function resolveTarget(repo: any, typed: any): {
     candidates?: undefined;
 } | {
     folder?: undefined;
-    error?: undefined;
     file: any;
+    error?: undefined;
     candidates?: undefined;
 } | {
     file?: undefined;
-    error?: undefined;
     folder: any;
+    error?: undefined;
     candidates?: undefined;
 } | {
     file?: undefined;

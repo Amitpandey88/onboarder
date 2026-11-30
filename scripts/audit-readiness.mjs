@@ -81,20 +81,62 @@ async function performanceAudit(parent) {
   }
   return { method: 'Three sequential fresh processes per scenario; fixture generation excluded, module imports included. OS filesystem cache may be warm. RSS is process high-water mark, not incremental heap. No model or provider network.', host: { platform: process.platform, arch: process.arch, cpus: os.cpus().length, memoryGiB: round(os.totalmem()/1073741824) }, rows };
 }
+function qualitySummary(rows) {
+  const bugs = rows.filter(row => row.knownBug);
+  const clean = rows.filter(row => !row.knownBug);
+  const detected = bugs.filter(row => row.detected).length;
+  const flagged = clean.filter(row => row.detected).length;
+  const times = rows.map(row => row.runtimeMs).sort((a, b) => a - b);
+  const median = round((times[Math.floor((times.length - 1) / 2)] + times[Math.floor(times.length / 2)]) / 2);
+  return {
+    detection: { cases: bugs.length, detected, misses: bugs.length - detected,
+      casesWithExpectedRule: bugs.filter(row => row.expectedRule).length, matchedExpectedRule: bugs.filter(row => row.expectedRuleMatched).length },
+    falsePositives: { cleanCases: clean.length, flaggedCases: flagged, clearCases: clean.length - flagged,
+      findings: clean.reduce((n, row) => n + row.findings, 0) },
+    evidence: { findings: rows.reduce((n, row) => n + row.findings, 0), casesWithInvalidEvidence: rows.filter(row => !row.evidenceAccurate).length },
+    latencyMs: { median, p95: times[Math.ceil(times.length * 0.95) - 1] },
+  };
+}
+
 async function qualityAudit(parent) {
-  const { runReview } = await import('../server/review.js'); const { changedLines } = await import('../server/reviewContext.js');
-  const cases = JSON.parse(await readFile(new URL('../tests/fixtures/readiness/cases.json', import.meta.url), 'utf8')); const rows = [];
-  for (const spec of cases) {
-    const root = path.join(parent, spec.id); await mkdir(root); await writeFile(path.join(root, 'change.js'), spec.before+'\n');
-    if (spec.related) await writeFile(path.join(root, 'caller.js'), spec.related+'\n');
-    git(root, 'init', '-q', '-b', 'main'); git(root, 'add', '.'); git(root, '-c', 'user.name=Quality fixture', '-c', 'user.email=audit@example.invalid', 'commit', '-qm', 'before');
-    await writeFile(path.join(root, 'change.js'), spec.after+'\n'); const at = performance.now(); const report = await runReview(root);
-    const lines = spec.after.split('\n'); const added = changedLines(report, 'change.js');
-    const evidenceAccurate = report.findings.every(f => f.path === 'change.js' && f.line >= 1 && f.line <= lines.length && added.includes(f.line));
-    rows.push({ id: spec.id, knownBug: spec.bug, expectedRule: spec.expectedRule || null, expectedRuleMatched: spec.expectedRule ? report.findings.some(f=>f.rule===spec.expectedRule) : null, detected: report.findings.length > 0, rules: report.findings.map(f=>f.rule), evidenceAccurate, findings: report.findings.length, runtimeMs: round(performance.now()-at), fingerprint: report.fingerprint });
+  const { runReview } = await import('../server/review.js');
+  const { changedLines } = await import('../server/reviewContext.js');
+  const cases = JSON.parse(await readFile(new URL('../tests/fixtures/readiness/cases.json', import.meta.url), 'utf8'));
+  const logicCases = JSON.parse(await readFile(new URL('../tests/fixtures/readiness/logic-cases.json', import.meta.url), 'utf8'));
+  const profiles = ['focused', 'balanced', 'thorough'];
+  const results = Object.fromEntries(profiles.map(profile => [profile, { historical: [], logic: [] }]));
+  for (const [corpus, specs] of [['historical', cases], ['logic', logicCases]]) {
+    for (const spec of specs) {
+      const root = path.join(parent, spec.id);
+      await mkdir(root);
+      await writeFile(path.join(root, 'change.js'), spec.before + '\n');
+      if (spec.related) await writeFile(path.join(root, 'caller.js'), spec.related + '\n');
+      git(root, 'init', '-q', '-b', 'main');
+      git(root, 'add', '.');
+      git(root, '-c', 'user.name=Quality fixture', '-c', 'user.email=audit@example.invalid', 'commit', '-qm', 'before');
+      await writeFile(path.join(root, 'change.js'), spec.after + '\n');
+      for (const profile of profiles) {
+        const at = performance.now();
+        const report = await runReview(root, { profile });
+        const runtimeMs = round(performance.now() - at);
+        const added = changedLines(report, 'change.js');
+        const evidenceAccurate = report.findings.every(f => f.path === 'change.js' && added.includes(f.line));
+        results[profile][corpus].push({
+          id: spec.id, knownBug: spec.bug, expectedRule: spec.expectedRule || null,
+          expectedRuleMatched: spec.expectedRule ? report.findings.some(f => f.rule === spec.expectedRule) : null,
+          detected: report.findings.length > 0, rules: report.findings.map(f => f.rule),
+          evidenceAccurate, findings: report.findings.length, runtimeMs, fingerprint: report.fingerprint,
+        });
+      }
+    }
   }
-  const bugs = rows.filter(r=>r.knownBug), clean = rows.filter(r=>!r.knownBug);
-  return { mode: 'deterministic-review', corpusHash: sha(JSON.stringify(cases)), limitations: 'Sixteen explicitly labelled synthetic cases. Clean constant-eval and comment cases deliberately test lexical false positives. Detection means at least one finding on a known-bug case; this is not a representative population estimate or measured model quality.', detection: { cases: bugs.length, detected: bugs.filter(r=>r.detected).length, casesWithExpectedRule: bugs.filter(r=>r.expectedRule).length, matchedExpectedRule: bugs.filter(r=>r.expectedRuleMatched).length }, falsePositives: { cleanCases: clean.length, flaggedCases: clean.filter(r=>r.detected).length, findings: clean.reduce((n,r)=>n+r.findings,0) }, evidence: { findings: rows.reduce((n,r)=>n+r.findings,0), casesWithInvalidEvidence: rows.filter(r=>!r.evidenceAccurate).length }, modelRequests: 0, modelTokens: null, rows };
+  const byProfile = Object.fromEntries(profiles.map(profile => [profile,
+    Object.fromEntries(Object.entries(results[profile]).map(([corpus, rows]) => [corpus, { ...qualitySummary(rows), rows }]))]));
+  return {
+    mode: 'deterministic-review', corpusHash: sha(JSON.stringify(cases)), logicCorpusHash: sha(JSON.stringify(logicCases)),
+    limitations: 'Labelled synthetic fixtures. Detection means a finding on a known-bug case. Rule matching and line anchors measure separate properties. Latency is one timed Review call per case and profile.',
+    ...byProfile.balanced.historical, profiles: byProfile, modelRequests: 0, modelTokens: null,
+  };
 }
 async function e2eAudit(parent) {
   const { fixFixture, bad, good } = await import('../tests/helpers/fixFixture.mjs');

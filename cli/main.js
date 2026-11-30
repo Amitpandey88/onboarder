@@ -27,6 +27,12 @@ const HELP = `
     onboarder                      Open the Hermes chat harness here
     onboarder chat [folder|url]     Clone/open a repo and chat (alias: tui)
     onboarder explore [folder|url]  Open the offline repository explorer
+    onboarder build-prompt [folder|url]  Generate a project build prompt (--goal <description>)
+      --file <path> [--symbol <name[:line]>]   Build a focused brief
+      --revision <ref>                        Read a committed snapshot from a local checkout
+    onboarder github browse             Choose a GitHub repository and open it in the explorer
+    onboarder github repos [--page <n>] [--json]   List repositories and descriptions
+    onboarder telegram run|check         Start a private bot or check its configuration
     onboarder report [folder|url]   One-shot summary for terminals and scripts (--json)
     onboarder team <action>          Manage named repository-scoped members
     onboarder intelligence <action>  Evidence, rules, coverage, journeys, history and live refresh
@@ -34,6 +40,7 @@ const HELP = `
     onboarder review [folder]       Review local changes (--json for scripts)
     onboarder fix <action> [folder] Propose, approve, verify and roll back fixes (--help)
       --base <ref> --head <ref>     Compare branches from their merge base
+      --prompt                    Export a coding-agent review handoff
       --staged                    Review only staged changes
       --ai                        Optional contextual AI review (source sent only with this flag)
       --ai-connection api|hermes   Configured endpoint/model or existing Hermes profile
@@ -116,6 +123,8 @@ const HELP = `
 `;
 const OPTIONS = {
     ...AGENT_OPTIONS,
+    goal: { type: 'string' }, prompt: { type: 'boolean' },
+    file: { type: 'string' }, symbol: { type: 'string' }, revision: { type: 'string' },
     repo: { type: 'string' }, state: { type: 'string' }, page: { type: 'string' }, limit: { type: 'string' }, queue: { type: 'string' }, sort: { type: 'string' }, search: { type: 'string' },
     urgency: { type: 'string' }, 'urgency-head': { type: 'string' }, 'urgency-reason': { type: 'string' },
     help: { type: 'boolean', short: 'h' },
@@ -334,6 +343,44 @@ export async function main(argv = process.argv.slice(2)) {
                 if (rest.length)
                     throw new Error('Use one repository folder: onboarder chat [folder].');
                 return codeOf(await runChat({ flags, target: sub, version: PACKAGE.version }));
+            case 'github': {
+                if (sub === 'browse' && !rest.length)
+                    return codeOf(await runExplore({ github: true, flags }));
+                if (sub !== 'repos' || rest.length)
+                    throw new Error('Use onboarder github browse or onboarder github repos [--page <n>] [--json].');
+                const { accountRepos, GithubSignInRequired } = await import('../server/githubAccount.js');
+                const data = await accountRepos(Number(flags.page || 1)).catch(error => {
+                    if (error instanceof GithubSignInRequired)
+                        throw new Error('Run onboarder github browse in a terminal and choose login to connect GitHub.');
+                    throw error;
+                });
+                console.log(flags.json ? JSON.stringify(data, null, 2) : [data.login, ...data.repos.map(r => r.name + (r.private ? ' (private)' : '') + ' — ' + (r.description || 'No description')), ...(data.more ? ['More repositories on page ' + (data.page + 1)] : [])].join('\n'));
+                return 0;
+            }
+            case 'telegram': {
+                if (rest.length)
+                    throw new Error('Use onboarder telegram run|check.');
+                const { telegramCommand } = await import('./telegram.js');
+                return await telegramCommand(sub);
+            }
+            case 'build-prompt': {
+                if (rest.length)
+                    throw new Error('Use one repository path or URL.');
+                if (flags.file !== undefined || flags.symbol !== undefined || flags.revision !== undefined) {
+                    const { runFeatureBrief } = await import('./featureBrief.js');
+                    console.log(await runFeatureBrief(sub || '.', flags));
+                    return 0;
+                }
+                const repo = await openRepoOrClone(sub || '.', scanOptionsFromFlags(flags));
+                try {
+                    const { buildPrompt } = await import('../shared/buildPrompt.js');
+                    console.log(buildPrompt(repo, flags.goal));
+                    return 0;
+                }
+                finally {
+                    await closeRemote(repo);
+                }
+            }
             case 'report': {
                 const repo = await openRepoOrClone(sub || '.', scanOptionsFromFlags(flags));
                 try {

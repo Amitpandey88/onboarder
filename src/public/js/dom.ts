@@ -152,8 +152,6 @@ export interface AppElements {
   'serverModeNote': HTMLElement;
   'serverScrim': HTMLElement;
   'setApiKey': HTMLInputElement;
-  'setBaseUrl': HTMLInputElement;
-  'setModel': HTMLInputElement;
   'settingsBtn': HTMLButtonElement;
   'settingsDrawer': HTMLElement;
   'settingsStatus': HTMLElement;

@@ -31,7 +31,7 @@ export function getSettings(displayModel = true) {
     catch { /* Connection preferences remain usable in memory without storage. */ }
     memorySettings = { ...stored };
     delete memorySettings.apiKey;
-    const s = { ...DEFAULT_SETTINGS, ...memorySettings, apiKey: sessionApiKey };
+    const s = { ...DEFAULT_SETTINGS, apiProvider: '', ...memorySettings, apiKey: sessionApiKey };
     s.connection = s.connection === 'hermes' ? 'hermes' : 'api';
     if (displayModel && s.connection === 'hermes')
         s.model = s.hermesModel || 'Hermes';
@@ -42,6 +42,7 @@ export function saveSettings(settings) {
     memorySettings = {
         connection: settings.connection === 'hermes' ? 'hermes' : 'api',
         hermesModel: settings.hermesModel || '',
+        apiProvider: settings.apiProvider || '',
         baseUrl: (settings.baseUrl || '').trim().replace(/\/+$/, ''),
         model: (settings.model || '').trim(),
     };

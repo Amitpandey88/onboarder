@@ -18,8 +18,9 @@ export declare function fetchMcpStatus(): Promise<any>;
 export declare function startMcpServer(): Promise<any>;
 export declare function stopMcpServer(): Promise<any>;
 export declare function fetchMcpCommand(): Promise<any>;
-export declare function streamExplain({ connection, baseUrl, apiKey, model, messages, maxTokens, providerOptions, purpose, signal }: {
+export declare function streamExplain({ connection, apiProvider, baseUrl, apiKey, model, messages, maxTokens, providerOptions, purpose, signal }: {
     apiKey?: string;
+    apiProvider?: string;
     baseUrl?: string;
     connection?: string;
     maxTokens?: number;

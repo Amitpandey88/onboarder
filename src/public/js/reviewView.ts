@@ -1,3 +1,4 @@
+import { projectHandoffStack, reviewHandoff, STALE_HANDOFF } from '../../shared/review/handoff.js';
 import { findingGroups, requestReview } from './reviewAI.js';
 import { showReviewEvidence, showReviewPatch } from './reviewPatch.js';
 import { reviewSarif } from '/shared/review/sarif.js';
@@ -6,15 +7,17 @@ import { eventElement } from './dom.js';
 import { getSettings, isConfigured } from './llm.js';
 import { streamExplain } from './api.js';
 import { reviewMarkdown } from '../../shared/review/review.js';
+import type { ChangeStackResult } from '../../shared/changeStack/contracts.js';
 import type { ReviewReport } from '../../shared/review/contracts.js';
 import { showFixPanel, stopFixPanel } from './reviewFix.js';
 
 interface ReviewState { report: ReviewReport | null; mode: string; base: string; head: string; profile: string; severity: string; query: string; showAcknowledged: boolean; aiText: string; error: string; aiMode?: boolean; source?: string; category?: string; origin?: 'change-stack' | null }
-interface ReviewContext { scanId: string | null; scan: { files: { path: string }[] }; facts?: { importers?: Record<string, string[]> }; review: ReviewState }
+interface ReviewContext { scanId: string | null; scan: { files: { path: string }[] }; facts?: { importers?: Record<string, string[]> }; review: ReviewState; changeStack?: { result: ChangeStackResult | null } }
 let active: AbortController | null = null;
 let aiController: AbortController | null = null;
+let handoffController: AbortController | null = null;
 let renderVersion = 0;
-export function stopReview() { active?.abort(); aiController?.abort(); stopFixPanel(); active = null; aiController = null; renderVersion++; }
+export function stopReview() { active?.abort(); aiController?.abort(); handoffController?.abort(); stopFixPanel(); active = null; aiController = null; handoffController = null; renderVersion++; }
 function acknowledgements(report: ReviewReport): Set<string> {
   try { return new Set(JSON.parse(localStorage.getItem('onboarder.review.notes.v1') || '{}')[report.fingerprint] || []); } catch { return new Set(); }
 }
@@ -26,9 +29,11 @@ function remember(report: ReviewReport, ids: Set<string>) {
     return true;
   } catch { return false; }
 }
-function downloadReport(report: ReviewReport, json: boolean) {
-  const url = URL.createObjectURL(new Blob([json ? JSON.stringify(report, null, 2) : reviewMarkdown(report)], { type: json ? 'application/json' : 'text/markdown' }));
-  const a = document.createElement('a'); a.href = url; a.download = `onboarder-review.${json ? 'json' : 'md'}`; a.click();
+function downloadReport(report: ReviewReport, format: 'json' | 'markdown' | 'prompt', handoff?: Parameters<typeof reviewHandoff>[1]) {
+  const json = format === 'json';
+  const content = format === 'prompt' ? reviewHandoff(report, handoff) : json ? JSON.stringify(report, null, 2) : reviewMarkdown(report);
+  const url = URL.createObjectURL(new Blob([content], { type: json ? 'application/json' : 'text/markdown' }));
+  const a = document.createElement('a'); a.href = url; a.download = `onboarder-review${format === 'prompt' ? '-prompt' : ''}.${json ? 'json' : 'md'}`; a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 export function renderReviewView(container: HTMLElement, context: ReviewContext) {
@@ -110,7 +115,7 @@ export function renderReviewView(container: HTMLElement, context: ReviewContext)
     const affected = new Set<string>(); const queue = [...changed];
     for (let i = 0; i < queue.length; i++) for (const path of context.facts?.importers?.[queue[i]] || []) if (!changed.has(path) && !affected.has(path)) { affected.add(path); queue.push(path); }
     const attention = report.checks.some(c => c.status === 'fail') || Boolean(report.ai && !['completed', 'skipped'].includes(report.ai.status));
-    results.innerHTML = `<div class="review-summary"><div><span class="review-status ${attention ? 'needs-review' : ''}">${!report.files.length ? 'No changes' : attention ? 'Needs attention' : 'Ready for human review'}</span><h2>${esc(report.summary)}</h2><p>${report.mode} · ${report.profile} · ${new Date(report.generatedAt).toLocaleTimeString()} · ${report.coverage.untracked} untracked files included</p></div><div class="review-export"><button class="btn" data-action="markdown">Export Markdown</button><button class="btn btn-ghost" data-action="json">JSON</button><button class="btn btn-ghost" data-action="sarif">SARIF</button></div></div>
+    results.innerHTML = `<div class="review-summary"><div><span class="review-status ${attention ? 'needs-review' : ''}">${!report.files.length ? 'No changes' : attention ? 'Needs attention' : 'Ready for human review'}</span><h2>${esc(report.summary)}</h2><p>${report.mode} · ${report.profile} · ${new Date(report.generatedAt).toLocaleTimeString()} · ${report.coverage.untracked} untracked files included</p></div><div class="review-export"><button class="btn" data-action="prompt">Export agent prompt</button><button class="btn" data-action="markdown">Export Markdown</button><button class="btn btn-ghost" data-action="json">JSON</button><button class="btn btn-ghost" data-action="sarif">SARIF</button></div></div>
       ${report.ai ? `<section class="review-card review-ai-status" role="status"><h2>AI review: ${esc(report.ai.status)}</h2><p>${esc(report.ai.message)}</p><p class="review-small">${report.ai.usage.contextBytes.toLocaleString()} context bytes · model calls: ${report.ai.usage.requests} · ${(report.ai.usage.durationMs / 1000).toFixed(1)}s${report.ai.usage.inputTokens !== undefined ? ' · ' + report.ai.usage.inputTokens + ' input tokens' : ''}${report.ai.usage.outputTokens !== undefined ? ' · ' + report.ai.usage.outputTokens + ' output tokens' : ''}</p><details><summary>Captured context, related files and limitations</summary><div class="review-evidence-links">${(report.ai.context?.evidence || []).map(e => `<button class="linklike" data-evidence="${esc(e.id)}">${esc(e.path)}:${e.startLine}–${e.endLine} · ${esc(e.reason)}</button>`).join('')}</div>${(report.ai.limitations || []).map(l => `<p class="review-small">${esc(l)}</p>`).join('')}${report.ai.rejections.map(r => `<p class="review-small">${esc(r)}</p>`).join('')}</details></section>` : ''}
       <div class="review-metrics"><article><span>Changed files</span><strong>${report.stats.filesChanged}</strong><small><b class="review-add">+${report.stats.additions}</b> / <b class="review-del">−${report.stats.deletions}</b> lines</small></article><article><span>Findings to review</span><strong>${report.findings.length}</strong><small>${blocking} high or critical</small></article><article><span>Files inspected</span><strong>${report.coverage.reviewed}<em> / ${report.files.length}</em></strong><small>${report.coverage.skipped} skipped · reasons below</small></article><article><span>Dependent files</span><strong>${affected.size}</strong><small>Estimated from the last repository scan</small></article></div>
       <div class="review-columns"><section class="review-card review-findings"><header><div><span class="workbench-eyebrow">THE REVIEW</span><h2>Findings <span class="review-count">${visible.length}</span></h2></div></header><div class="review-filters"><label class="sr-only" for="reviewFilter">Filter findings</label><input type="search" id="reviewFilter" class="text-input" placeholder="Filter by file or rule…" value="${esc(s.query)}"><select aria-label="Finding severity" data-filter="severity"><option value="all">All severities</option>${['critical','high','medium','low','info'].map(v => `<option value="${v}"${s.severity === v ? ' selected' : ''}>${v}</option>`).join('')}</select><select aria-label="Finding source" data-filter="source">${[['all','All sources'],['static','Static patterns'],['ai','AI inferences']].map(([v,label]) => `<option value="${v}"${(s.source || 'all') === v ? ' selected' : ''}>${label}</option>`).join('')}</select><select aria-label="Finding category" data-filter="category"><option value="all">All categories</option>${[...new Set(report.findings.map(f => f.category))].sort().map(v => `<option value="${esc(v)}"${s.category === v ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select><label class="review-notes-toggle"><input type="checkbox" data-filter="notes"${s.showAcknowledged ? ' checked' : ''}> Show acknowledged</label></div>
@@ -118,7 +123,7 @@ export function renderReviewView(container: HTMLElement, context: ReviewContext)
       <aside class="review-aside"><section class="review-card"><span class="workbench-eyebrow">BEFORE YOU MERGE</span><h2>Review checklist</h2>${report.checks.map(c => `<div class="review-check"><span class="review-check-icon check-${c.status}" aria-label="${c.status}">${c.status === 'pass' ? '✓' : c.status === 'skip' ? '−' : '!'}</span><div><strong>${esc(c.label)}</strong><p>${esc(c.detail)}</p></div></div>`).join('')}</section><section class="review-card"><span class="workbench-eyebrow">DEPENDENCY CONTEXT</span><h2>Potential impact</h2><p class="review-small">${affected.size ? [...affected].slice(0, 8).map(p => `<button class="review-impact-file linklike" data-path="${esc(p)}">${esc(p)}</button>`).join('') : 'No additional dependents found in the last scan.'}</p>${affected.size > 8 ? `<p class="review-small">And ${affected.size - 8} more dependent files.</p>` : ''}<p class="review-small">Rescan after structural edits. For branch ranges, this graph may differ from the compared revision.</p></section></aside></div>
       <section class="review-card review-walkthrough"><div class="review-section-heading"><div><span class="workbench-eyebrow">CHANGE WALKTHROUGH</span><h2>Start with the riskiest files</h2></div><span class="review-small">Risk is an estimate</span></div><div class="review-table-wrap"><table><thead><tr><th>File</th><th>Change</th><th>Lines</th><th>Risk</th><th>Review</th></tr></thead><tbody>${report.files.map(f => `<tr><td><button class="linklike" data-path="${esc(f.path)}">${esc(f.path)}</button><small>${esc(f.kind)}${f.instructions.length ? `<br>Guidelines: ${f.instructions.map(esc).join('; ')}` : ''}</small></td><td>${esc(f.status)}</td><td><span class="review-add">+${f.additions}</span> <span class="review-del">−${f.deletions}</span></td><td><span class="review-risk risk-${f.risk}">${f.risk}</span></td><td>${f.skipped ? esc(f.skipped) : `${f.findings} findings`}</td></tr>`).join('')}</tbody></table></div></section>
       <section class="review-card review-ai"><div class="review-section-heading"><div><span class="workbench-eyebrow">OPTIONAL AI FOLLOW-UP</span><h2>A reviewer’s brief</h2><p class="review-small">Send this redacted report and repository guidelines to your configured AI provider for a summary and testing plan.</p></div><button class="btn" data-action="ai"${!isConfigured() || !report.files.length ? ' disabled' : ''}>${s.aiText ? 'Generate again' : 'Generate brief'}</button></div>${!isConfigured() ? '<p class="review-small">Choose Hermes or an endpoint in AI connection to enable this.</p>' : ''}<div class="review-ai-text" aria-live="polite">${esc(s.aiText)}</div></section>
-      <details class="review-limitations"><summary>What this review covers</summary>${report.coverage.limitations.map(l => `<p>${esc(l)}</p>`).join('')}<p>Exports contain fresh findings regardless of local acknowledgements. Nothing is applied to source files or posted to a pull request.</p></details>`;
+      <details class="review-limitations"><summary>What this review covers</summary>${report.coverage.limitations.map(l => `<p>${esc(l)}</p>`).join('')}<p>Exports include captured findings regardless of local acknowledgements. Local agent prompt export checks the selected comparison again. Nothing is applied to source files or posted to a pull request.</p></details>`;
     results.querySelector<HTMLInputElement>('#reviewFilter')!.oninput = event => { s.query = (event.target as HTMLInputElement).value; draw(true); };
     results.querySelector<HTMLSelectElement>('[data-filter="severity"]')!.onchange = event => { s.severity = (event.target as HTMLSelectElement).value; draw(true); };
     for (const field of ['source', 'category']) results.querySelector<HTMLSelectElement>('[data-filter="' + field + '"]')!.onchange = event => { s[field] = (event.target as HTMLSelectElement).value; draw(true); };
@@ -127,7 +132,7 @@ export function renderReviewView(container: HTMLElement, context: ReviewContext)
   draw();
   form.onsubmit = async event => {
     event.preventDefault(); if (!context.scanId) return;
-    active?.abort(); aiController?.abort(); const controller = new AbortController(); active = controller;
+    active?.abort(); aiController?.abort(); handoffController?.abort(); const controller = new AbortController(); active = controller;
     Object.assign(s, { mode: mode.value, base: base.value.trim(), head: head.value.trim(), profile: profile.value, aiMode: engine.value === 'ai', error: '', aiText: '', report: null, origin: null });
     container.querySelector('[data-stack-origin]')?.remove();
     draw(); showError(''); feedback.textContent = 'Reading the comparison and checking added lines…'; feedback.hidden = false;
@@ -163,7 +168,44 @@ export function renderReviewView(container: HTMLElement, context: ReviewContext)
       const url = URL.createObjectURL(new Blob([JSON.stringify(reviewSarif(report), null, 2)], { type: 'application/json' }));
       const link = document.createElement('a'); link.href = url; link.download = 'onboarder-review.sarif'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); return;
     }
-    if (button.dataset.action === 'markdown' || button.dataset.action === 'json') { downloadReport(report, button.dataset.action === 'json'); return; }
+    if (button.dataset.action === 'markdown' || button.dataset.action === 'json') { downloadReport(report, button.dataset.action); return; }
+    if (button.dataset.action === 'prompt') {
+      handoffController?.abort();
+      const controller = new AbortController(); handoffController = controller;
+      button.disabled = true; button.textContent = 'Checking comparison…'; showError('');
+      try {
+        if (report.evidence?.source === 'github-pr-patch') {
+          downloadReport(report, 'prompt');
+          return;
+        }
+        if (!context.scanId) throw new Error('Open a server-scanned repository to check this comparison.');
+        if (report.evidence?.freshness === 'stale' || report.ai?.status === 'stale') throw new Error(STALE_HANDOFF);
+        const existing = context.changeStack?.result;
+        const retained = existing?.review.fingerprint === report.fingerprint ? existing : undefined;
+        const response = await fetch('/api/review', {
+          method: 'POST', headers: { 'content-type': 'application/json' }, signal: controller.signal,
+          body: JSON.stringify({
+            scanId: context.scanId, mode: report.mode, base: s.base, head: report.mode === 'range' ? s.head : '',
+            profile: report.configuration?.profileOverride, handoffFingerprint: report.fingerprint, handoffStack: !retained,
+          }),
+        });
+        const result = await response.json();
+        if (controller.signal.aborted || version !== renderVersion || s.report !== report) return;
+        if (!response.ok) throw new Error(result.error || 'Could not check the comparison.');
+        if (result.fingerprint !== report.fingerprint) throw new Error(STALE_HANDOFF);
+        const stack = retained ? projectHandoffStack(retained) : result.stack;
+        downloadReport(report, 'prompt', { checked: true, stack });
+      } catch (error) {
+        if (!controller.signal.aborted && version === renderVersion) {
+          showError(error instanceof Error ? error.message : 'Could not export the agent prompt.');
+        }
+      } finally {
+        if (handoffController === controller) handoffController = null;
+        button.textContent = 'Export agent prompt';
+        button.disabled = false;
+      }
+      return;
+    }
     if (button.dataset.action === 'ai') {
       aiController?.abort(); const controller = new AbortController(); aiController = controller;
       const fingerprint = report.fingerprint; const output = results.querySelector<HTMLElement>('.review-ai-text')!;

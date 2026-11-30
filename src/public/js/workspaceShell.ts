@@ -1,6 +1,7 @@
 import { initWorkspaceTooltips } from './tooltips.js';
 import type { AppearanceState } from './desktopHost.js';
 import { desktopHost } from './desktopHost.js';
+import { initTelegramSettings } from './telegramSettings.js';
 import { escapeHtml } from './html.js';
 
 interface Recent { path: string; name: string; openedAt: number }
@@ -69,6 +70,7 @@ export function initWorkspaceShell(openProject: (path: string) => void) {
     else { el('defaultCloneSettingRow').hidden = true; el('systemUpdatesRow').hidden = true; }
     const dialog = el('uiSettingsDialog') as HTMLDialogElement; if (!dialog.open) dialog.showModal();
   }
+  initTelegramSettings(() => { void openUISettings(); });
   for (const id of ['appearanceSettingsBtn', 'appearanceHeaderBtn']) el(id).addEventListener('click', () => { void openUISettings(); });
   el('systemUpdatesBtn').addEventListener('click', () => {
     (el('uiSettingsDialog') as HTMLDialogElement).close();

@@ -75,6 +75,7 @@ export interface Service {
 }
 
 export interface Manifest {
+  description?: string;
   entryPoints: string[];
   services: Service[];
   packageName: string;

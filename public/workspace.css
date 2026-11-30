@@ -240,3 +240,52 @@ body[data-motion="reduced"] *, body[data-motion="reduced"] *::before, body[data-
 .app-about-install code { display: block; font: 11px/1.6 var(--mono); background: var(--card); padding: 10px; border: 1px solid var(--line); border-radius: 5px; overflow-wrap: anywhere; user-select: all; }
 .app-about-note { color: var(--ink-2); font: 11px/1.7 var(--sans); margin: 16px 0; }
 .app-about-footer { font: 10px/1.6 var(--mono); color: var(--ink-2); }
+
+.feature-brief-dialog { width:min(760px,calc(100vw - 32px)); }
+.feature-brief-dialog .ui-settings-heading p,
+.feature-brief-dialog li { overflow-wrap:anywhere; }
+.feature-brief-fields { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.4fr); gap:10px; margin-top:14px; }
+.feature-brief-fields label { display:grid; gap:5px; }
+.feature-brief-fields select, .feature-brief-dialog textarea { min-width:0; width:100%; }
+.feature-brief-dialog textarea { resize:vertical; }
+.feature-brief-dialog li + li { margin-top:5px; }
+.feature-brief-provenance { color:var(--ink-2); }
+.feature-brief-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; }
+@media (max-width:560px) { .feature-brief-fields { grid-template-columns:1fr; } }
+.account-dialog {
+  box-sizing: border-box; width: min(28rem, calc(100vw - 2rem)); aspect-ratio: 1;
+  max-height: calc(100dvh - 2rem); padding: 20px; margin: auto; overflow: auto;
+  border: 1px solid var(--ink); border-radius: 10px; background: var(--paper); color: var(--ink);
+  box-shadow: 4px 4px 0 var(--line-strong); text-align: left;
+}
+.account-dialog[open] { display: flex; flex-direction: column; gap: 10px; }
+.account-dialog::backdrop { background: var(--scrim); }
+.account-dialog header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.account-dialog h2 { margin: 0; font: 500 22px var(--serif); }
+.account-dialog [data-close] { font-size: 20px; }
+.account-dialog [data-status] { margin: 0; font: 12px/1.5 var(--sans); color: var(--ink-2); }
+.account-results { overflow-y: auto; min-height: 0; flex: 1; }
+.account-results button { display: block; width: 100%; border: 0; border-top: 1px solid var(--line); background: transparent; color: inherit; text-align: left; padding: 10px 6px; cursor: pointer; overflow-wrap: anywhere; }
+.account-results button:is(:hover,:focus-visible) { background: var(--paper-2); }
+.account-results strong { font: 600 13px/1.5 var(--sans); }
+.account-results small { margin-left: 8px; color: var(--ink-2); font: 10px var(--mono); }
+.account-results span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font: 12px/1.4 var(--sans); color: var(--ink-2); }
+.account-actions { display: flex; align-items: center; gap: 12px; }
+.account-actions a { color: var(--ink); }
+
+.telegram-settings { display: grid; gap: 12px; padding-top: 12px; }
+.telegram-settings label { display: grid; gap: 6px; font-size: 13px; font-weight: 600; }
+.telegram-settings .telegram-toggle { display: flex; gap: 9px; align-items: flex-start; font-weight: 400; }
+.telegram-toggle input { accent-color: var(--accent); }
+.telegram-settings small, .telegram-settings-actions + p { margin: 0; color: var(--ink-2); }
+.telegram-settings textarea { resize: vertical; }
+.telegram-settings-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.telegram-pairing { border: 1px solid var(--line); border-radius: 5px; background: var(--card); padding: 12px; font-size: 13px; }
+.telegram-pairing p { margin: 6px 0; }
+.telegram-pairing code { user-select: all; font-family: var(--mono); }
+.telegram-settings a { color: var(--accent); }
+
+.ai-provider-endpoint { margin: -7px 0 14px; font: 11px/1.5 var(--mono); color: var(--ink-2); overflow-wrap: anywhere; }
+.ai-model-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.ai-model-actions .linklike { font-size: 12px; }
+#aiModelStatus { min-height: 0; margin: 8px 0; }

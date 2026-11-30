@@ -1,7 +1,7 @@
 # Onboarder public website and documentation
 
 Static source for https://onboarder.amit.codes/ and `/docs/`, describing
-Onboarder **1.5.0**. The website is separate from the repository-scanning web app.
+Onboarder **2.0.0**. The website is separate from the repository-scanning web app.
 It has no runtime package dependencies or application server.
 
 - `site/`: homepage, support/legal pages, shared theme, scripts, and local assets.

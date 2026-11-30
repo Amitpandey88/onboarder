@@ -25,6 +25,7 @@ import { pidIsAlive, readPidFile, removePidFile, writePidFile, writeRunInfo, run
 import { logPath, spawnDetached } from './daemon.js';
 import { panel, row } from './layout.js';
 import { refreshUpdateCacheInBackground } from './update.js';
+import { TelegramGateway } from './telegramGateway.js';
 const logger = createLogger();
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(HERE, '..');
@@ -132,6 +133,7 @@ export async function startServer({ configFile = configPath(), openBrowser, log 
     const host = process.env.HOST || settings.host;
     const port = Number(process.env.PORT) || settings.port;
     const live = { ...settings, host, port };
+    const telegram = new TelegramGateway(configFile + '.telegram.json');
     const mode = process.env.ONBOARDER_LAUNCH || (process.env.ONBOARDER_BACKGROUND ? 'background' : 'foreground');
     const logFile = mode === 'foreground' ? null : logPath(configFile);
     let server;
@@ -161,6 +163,7 @@ export async function startServer({ configFile = configPath(), openBrowser, log 
     };
     server = createServer({
         ...CONFIG,
+        telegram,
         configPath: configFile,
         getSettings: () => readSettings(configFile),
         boot: { host, port, domain: settings.domain, https: settings.https, mode },
@@ -191,6 +194,8 @@ export async function startServer({ configFile = configPath(), openBrowser, log 
         const recorded = readPidFile(configFile);
         throw listenError(error, { host, port, pid: recorded && pidIsAlive(recorded) ? recorded : null });
     }
+    void telegram.start();
+    server.once('close', () => { void telegram.stop(); });
     // The process record is optional by design, so each write is guarded on its
     // own: a read-only config directory must not stop a server that has already
     // bound its port, but a *programming* error here would otherwise be swallowed

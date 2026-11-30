@@ -3,11 +3,19 @@
 // only — it is never written anywhere, and never appears in logs.
 import { sendError, sendJSON } from './http.js';
 import { evidenceText } from './intelligence/workspace.js';
+import { aiEndpoint, isAzureEndpoint, providerForEndpoint } from '../shared/aiProviders.js';
 import { once } from 'node:events';
 const UPSTREAM_TIMEOUT_MS = 60_000;
 const MAX_MESSAGES_BYTES = 120_000;
 const EXTRA_ALLOWED = new Set(['reasoning', 'temperature', 'top_p', 'presence_penalty', 'frequency_penalty']);
-export function detectProvider(apiKey, baseUrl) {
+export function detectProvider(apiKey, baseUrl, apiProvider = '') {
+    if (apiProvider === 'custom')
+        return 'openai';
+    const preset = providerForEndpoint(typeof baseUrl === 'string' ? baseUrl : '');
+    if (preset?.id === 'anthropic' || preset?.id === 'gemini')
+        return preset.id;
+    if (apiProvider)
+        return 'openai';
     if (apiKey?.startsWith('sk-ant-'))
         return 'anthropic';
     if (apiKey?.startsWith('AIza'))
@@ -32,13 +40,13 @@ export function extractRequestId(headers) {
 export function buildChatRequest(body, stream = false) {
     const { baseUrl, apiKey, model, messages } = body;
     const maxTokens = Math.min(Number(body.max_tokens) || 700, 4096);
-    const provider = detectProvider(apiKey, baseUrl);
+    const provider = detectProvider(apiKey, baseUrl, body.apiProvider);
     let url;
     let headers = { 'content-type': 'application/json' };
     let payload = { stream };
     let isAzure = false;
     try {
-        isAzure = /\.(?:openai\.azure\.com|cognitiveservices\.azure\.com)$/i.test(new URL(baseUrl).hostname);
+        isAzure = isAzureEndpoint(new URL(baseUrl).hostname);
     }
     catch { }
     if (provider === 'anthropic') {
@@ -63,7 +71,9 @@ export function buildChatRequest(body, stream = false) {
     }
     else if (provider === 'gemini') {
         const streamSuffix = stream ? 'streamGenerateContent?alt=sse' : 'generateContent';
-        url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:${streamSuffix}${stream ? '&' : '?'}key=${encodeURIComponent(apiKey)}`;
+        url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:${streamSuffix}`;
+        if (apiKey)
+            headers['x-goog-api-key'] = apiKey;
         let system_instruction = null;
         const contents = [];
         for (const m of messages) {
@@ -82,14 +92,7 @@ export function buildChatRequest(body, stream = false) {
     }
     else {
         // OpenAI default
-        if (!baseUrl || !/^https?:\/\/\S+$/.test(baseUrl)) {
-            throw new Error('A valid AI base URL is needed.');
-        }
-        const endpoint = new URL(baseUrl);
-        if (endpoint.username || endpoint.password || endpoint.hash)
-            throw new Error('Use an AI endpoint without URL credentials or fragments.');
-        endpoint.pathname = endpoint.pathname.replace(/\/+$/, '') + '/chat/completions';
-        url = endpoint.href;
+        url = aiEndpoint(baseUrl, 'chat/completions').href;
         if (apiKey) {
             if (isAzure)
                 headers['api-key'] = apiKey;
@@ -97,7 +100,7 @@ export function buildChatRequest(body, stream = false) {
                 headers.authorization = 'Bearer ' + apiKey;
         }
         payload = { model, messages, stream };
-        if (isAzure)
+        if (isAzure || body.apiProvider === 'openai-api')
             payload.max_completion_tokens = maxTokens;
         else
             payload.max_tokens = maxTokens;

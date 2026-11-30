@@ -32,9 +32,9 @@ export async function handleTriage(res: ServerResponse, body: unknown, integrati
       limits = reviewLimits(b.limits);
       if (b.provider !== undefined) {
         const p = b.provider;
-        if (!p || typeof p !== 'object' || Array.isArray(p) || !['api', 'hermes'].includes(p.connection) || Object.keys(p).some(k => !['connection', 'baseUrl', 'model', 'apiKey'].includes(k))) throw new Error('Choose API or Hermes connection settings.');
-        for (const k of ['baseUrl', 'model', 'apiKey']) if (p[k] !== undefined && (typeof p[k] !== 'string' || p[k].length > 4096)) throw new Error('Invalid AI connection setting.');
-        provider = { connection: p.connection, baseUrl: p.baseUrl, model: p.model, apiKey: p.apiKey };
+        if (!p || typeof p !== 'object' || Array.isArray(p) || !['api', 'hermes'].includes(p.connection) || Object.keys(p).some(k => !['connection', 'baseUrl', 'model', 'apiKey', 'apiProvider'].includes(k))) throw new Error('Choose API or Hermes connection settings.');
+        for (const k of ['baseUrl', 'model', 'apiKey', 'apiProvider']) if (p[k] !== undefined && (typeof p[k] !== 'string' || p[k].length > 4096)) throw new Error('Invalid AI connection setting.');
+        provider = { connection: p.connection, baseUrl: p.baseUrl, model: p.model, apiKey: p.apiKey, apiProvider: p.apiProvider };
       }
     } else if (b.provider !== undefined || b.limits !== undefined) throw new Error('AI settings require the explicit explain action.');
   } catch (e) { return sendError(res, 400, (e as Error).message); }

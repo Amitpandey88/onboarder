@@ -34,13 +34,14 @@ export async function semanticAnalysis(_root, texts, signal) {
         return unavailable('ONBOARDER_TYPESCRIPT_MODULE must be an absolute path to a trusted compiler.');
     if (activeWorkers >= 2)
         return unavailable('Two semantic indexes are already running. Retry when one completes.');
+    const workerArgs = process.execArgv.filter(argument => !argument.startsWith('--input-type'));
     return new Promise(resolve => {
         let worker;
         try {
             worker = new Worker(new URL('./semanticWorker.js', import.meta.url), {
                 workerData: { engine, texts: [...texts] },
-                // A file-backed worker cannot inherit a parent's eval-only module type flag.
-                execArgv: process.execArgv.filter(argument => !argument.startsWith('--input-type')),
+                // Preserve Node's normal worker inheritance unless the parent has an eval-only flag.
+                execArgv: workerArgs.length === process.execArgv.length ? undefined : workerArgs,
                 resourceLimits: { maxOldGenerationSizeMb: 384 },
             });
         }

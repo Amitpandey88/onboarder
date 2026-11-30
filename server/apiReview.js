@@ -4,6 +4,8 @@ import { GitDiffError } from './gitDiff.js';
 import { runReview } from './review.js';
 import { reviewProfile } from '../shared/review/review.js';
 import { applyAIReview } from './reviewAI.js';
+import { reviewHandoffStack } from './changeStack.js';
+import { STALE_HANDOFF } from '../shared/review/handoff.js';
 import { reviewLimits } from './reviewContext.js';
 export async function handleReview(res, body, integrations = {}) {
     if (!body || typeof body !== 'object' || Array.isArray(body))
@@ -28,10 +30,10 @@ export async function handleReview(res, body, integrations = {}) {
                 const value = b.provider;
                 if (value.connection !== undefined && !['api', 'hermes'].includes(value.connection))
                     throw new Error('Choose the API or Hermes connection.');
-                for (const key of ['baseUrl', 'model', 'apiKey'])
+                for (const key of ['baseUrl', 'model', 'apiKey', 'apiProvider'])
                     if (value[key] !== undefined && (typeof value[key] !== 'string' || value[key].length > 4096))
                         throw new Error('Invalid AI connection settings.');
-                provider = value.connection === 'hermes' ? { connection: 'hermes' } : { connection: 'api', baseUrl: value.baseUrl, model: value.model, apiKey: value.apiKey };
+                provider = value.connection === 'hermes' ? { connection: 'hermes' } : { connection: 'api', baseUrl: value.baseUrl, model: value.model, apiKey: value.apiKey, apiProvider: value.apiProvider };
             }
         }
         catch (error) {
@@ -49,6 +51,11 @@ export async function handleReview(res, body, integrations = {}) {
     catch (error) {
         return sendError(res, 400, error.message);
     }
+    if (b.handoffFingerprint !== undefined && (typeof b.handoffFingerprint !== 'string' || !/^[a-f0-9]{64}$/.test(b.handoffFingerprint) || b.ai === true)) {
+        return sendError(res, 400, 'Provide a captured review fingerprint for the local handoff check.');
+    }
+    if (b.handoffStack !== undefined && typeof b.handoffStack !== 'boolean')
+        return sendError(res, 400, 'Handoff context must be on or off.');
     const abort = new AbortController();
     const close = () => { if (!res.writableEnded)
         abort.abort(); };
@@ -67,6 +74,20 @@ export async function handleReview(res, body, integrations = {}) {
         }
         const options = { base: b.base || 'HEAD', head: b.head || '', mode: b.mode || 'working', profile, signal: abort.signal };
         const report = await runReview(session.root, options);
+        if (b.handoffFingerprint !== undefined) {
+            if (b.handoffFingerprint !== report.fingerprint)
+                return sendError(res, 409, STALE_HANDOFF);
+            const needsStack = b.handoffStack !== false && report.mode === 'range' && report.stats.filesChanged > 0;
+            const stack = needsStack ? await reviewHandoffStack(session.root, report, abort.signal) : undefined;
+            if (needsStack) {
+                const current = await runReview(session.root, options);
+                if (current.fingerprint !== report.fingerprint)
+                    return sendError(res, 409, STALE_HANDOFF);
+            }
+            if (!abort.signal.aborted)
+                return sendJSON(res, 200, { fingerprint: report.fingerprint, stack }, { 'cache-control': 'no-store' });
+            return;
+        }
         if (b.ai === true)
             await applyAIReview(session.root, report, { ...options, provider, limits, ...integrations, onProgress: phase => { if (stream)
                     emit({ phase }); } });

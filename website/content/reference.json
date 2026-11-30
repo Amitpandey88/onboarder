@@ -1,5 +1,5 @@
 {
-  "version": "1.5.0",
+  "version": "2.0.0",
   "commands": [
     {
       "name": "help",
@@ -1096,6 +1096,30 @@
   ],
   "routes": [
     {
+      "method": "GET",
+      "path": "/api/telegram/settings"
+    },
+    {
+      "method": "POST",
+      "path": "/api/telegram/settings"
+    },
+    {
+      "method": "POST",
+      "path": "/api/telegram/pair"
+    },
+    {
+      "method": "POST",
+      "path": "/api/telegram/disconnect"
+    },
+    {
+      "method": "GET",
+      "path": "/api/github/account/repos"
+    },
+    {
+      "method": "POST",
+      "path": "/api/github/account/login"
+    },
+    {
       "method": "POST",
       "path": "/api/triage"
     },
@@ -1162,6 +1186,10 @@
     {
       "method": "POST",
       "path": "/api/explain"
+    },
+    {
+      "method": "POST",
+      "path": "/api/ai/models"
     },
     {
       "method": "GET",

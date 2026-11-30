@@ -28,6 +28,7 @@ import { logPath, spawnDetached } from './daemon.js';
 import { panel, row } from './layout.js';
 import { refreshUpdateCacheInBackground } from './update.js';
 import type { UpdateRouteConfig } from './apiUpdate.js';
+import { TelegramGateway } from './telegramGateway.js';
 
 const logger = createLogger();
 
@@ -54,7 +55,7 @@ export const CONFIG = {
 
 // The tests want a server they can put on an ephemeral port; `npm start` wants
 // one from the settings file. Same router either way.
-export function createServer(config: typeof CONFIG & import('./apiTriage.js').TriageIntegrations & UpdateRouteConfig & { fixStore?: import('./fixStore.js').FixStore; configPath?: string; getSettings?: () => Promise<import('../shared/contracts.js').Settings>; boot?: { host: string; port: number; domain: string; https: boolean; mode?: string } } = CONFIG) {
+export function createServer(config: typeof CONFIG & import('./apiTriage.js').TriageIntegrations & UpdateRouteConfig & { fixStore?: import('./fixStore.js').FixStore; configPath?: string; getSettings?: () => Promise<import('../shared/contracts.js').Settings>; telegram?: TelegramGateway; boot?: { host: string; port: number; domain: string; https: boolean; mode?: string } } = CONFIG) {
     const router = createRouter(config);
   return http.createServer((req, res) => {
     const start = Date.now();
@@ -143,6 +144,7 @@ export async function startServer({ configFile = configPath(), openBrowser, log 
   const port = Number(process.env.PORT) || settings.port;
   const live = { ...settings, host, port };
 
+  const telegram = new TelegramGateway(configFile + '.telegram.json');
   const mode = process.env.ONBOARDER_LAUNCH || (process.env.ONBOARDER_BACKGROUND ? 'background' : 'foreground');
   const logFile = mode === 'foreground' ? null : logPath(configFile);
   let server: ReturnType<typeof createServer>;
@@ -169,6 +171,7 @@ export async function startServer({ configFile = configPath(), openBrowser, log 
 
   server = createServer({
     ...CONFIG,
+    telegram,
     configPath: configFile,
     getSettings: () => readSettings(configFile),
     boot: { host, port, domain: settings.domain, https: settings.https, mode },
@@ -199,6 +202,9 @@ export async function startServer({ configFile = configPath(), openBrowser, log 
     const recorded = readPidFile(configFile);
     throw listenError(error, { host, port, pid: recorded && pidIsAlive(recorded) ? recorded : null });
   }
+
+  void telegram.start();
+  server.once('close', () => { void telegram.stop(); });
 
   // The process record is optional by design, so each write is guarded on its
   // own: a read-only config directory must not stop a server that has already

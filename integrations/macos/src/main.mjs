@@ -26,12 +26,16 @@ function environment() {
   env.ONBOARDER_CONFIG = path.join(app.getPath('userData'), 'desktop-server.json'); env.NO_OPEN = '1';
   return env;
 }
+const telegramService = { root: null };
 const send = (record, event) => { if (!record.window.isDestroyed()) record.window.webContents.send('desktop:event', event); };
 const broadcast = event => { for (const record of windows.values()) send(record, event); };
 async function backend(record) {
   if (record.backend?.port) return record.backend;
   if (record.starting) return record.starting;
-  const service = new BackendClient(resources, record.root, environment(), event => { if (event.type === 'terminal-exit') record.terminals?.delete(event.id); if (event.type === 'backend-down') record.terminals?.clear(); if (event.type === 'clone-progress' && !record.window.isDestroyed()) record.window.setProgressBar(event.percent === null ? 2 : event.percent / 100); send(record, event); }); record.backend = service;
+  const env = environment();
+  if (record === telegramService) env.ONBOARDER_DESKTOP_TELEGRAM = '1';
+  else delete env.ONBOARDER_DESKTOP_TELEGRAM;
+  const service = new BackendClient(resources, record.root, env, event => { if (event.type === 'terminal-exit') record.terminals?.delete(event.id); if (event.type === 'backend-down') record.terminals?.clear(); if (event.type === 'clone-progress' && record.window && !record.window.isDestroyed()) record.window.setProgressBar(event.percent === null ? 2 : event.percent / 100); if (record.window) send(record, event); }); record.backend = service;
   record.starting = service.start().then(() => service).finally(() => { record.starting = null; });
   return record.starting;
 }
@@ -71,7 +75,7 @@ async function createWindow(root = null, options = {}) {
         const headers = new Headers(response.headers); headers.set('cache-control', 'no-store'); headers.set('content-security-policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'");
         return new Response(response.body, { status: response.status, headers });
       }
-      const service = await backend(record);
+      const service = await backend(url.pathname.startsWith('/api/telegram/') ? telegramService : record);
       const target = `http://127.0.0.1:${service.port}`;
       const headers = new Headers(request.headers); headers.delete('host'); headers.set('origin', target); headers.set('sec-fetch-site', 'same-origin'); headers.set('x-onboarder-desktop-token', service.token);
       const controller = new AbortController(); request.signal.addEventListener('abort', () => controller.abort(), { once: true });
@@ -274,6 +278,7 @@ app.on('before-quit', event => {
       if (response !== 1) { quitPending = false; relaunchOnQuit = false; return; }
     }
     for (const record of windows.values()) record.allowClose = true;
+    telegramService.backend?.stop();
     await Promise.all([...windows.values()].map(disposeRecord)); if (relaunchOnQuit) { relaunchOnQuit = false; app.relaunch(); } quitting = true; app.quit();
   })().catch(error => { quitPending = false; relaunchOnQuit = false; showError(error); });
 });
@@ -313,6 +318,7 @@ nativeTheme.on('updated', () => { void refreshAppearance(); });
 systemPreferences.subscribeWorkspaceNotification('NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification', () => { void refreshAppearance(); });
 app.setAboutPanelOptions({ applicationName: 'Onboarder', applicationVersion: app.getVersion(), version: `Desktop preview · core ${coreVersion}`, copyright: 'MIT licensed · Amit Pandey', website: 'https://onboarder.amit.codes/' });
 updateMenu();
+void backend(telegramService).catch(() => {});
 const requestedRoot = process.argv.find(arg => arg.startsWith('--project='))?.slice(10);
 if (pendingOpen.length) for (const selected of pendingOpen.splice(0)) await createWindow(selected).catch(showError);
 else await createWindow(requestedRoot || null).catch(showError);

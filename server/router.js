@@ -10,11 +10,15 @@ import path from 'node:path';
 // `Sec-Fetch-Site` to stop another page and DNS rebinding from driving it.
 // Self-hosted mode adds real access-key authentication: local browser requests
 // stay open, remote browsers get a signed session, and API clients use Bearer.
+import { githubLogin } from './githubLogin.js';
+import { accountRepos, GithubSignInRequired } from './githubAccount.js';
+import { requestIsLoopback } from './config.js';
 import { handleDocs } from './apiDocs.js';
 import { handleFile } from './apiFile.js';
 import { handleCleanup, handleScan } from './apiScan.js';
 import { sendError, sendJSON, readBody } from './http.js';
 import { crossOriginReason, rebindingReason } from './httpGuards.js';
+import { handleAiModels } from './aiModels.js';
 import { proxyChat } from './llmProxy.js';
 import { hermesWeb } from './hermesChat.js';
 import { serveStatic } from './static.js';
@@ -40,7 +44,61 @@ import { handleAuthStatus, handleLogin, handleLogout } from './apiAuth.js';
 import { accessKeysMatch, allowedHosts, authReason, bearerToken, DEFAULT_SETTINGS } from './config.js';
 import { hasValidSession } from './auth.js';
 const hashFixOwner = (req) => fixOwnerHash(String(req.headers.authorization || req.headers.cookie || 'local-owner'));
+function localAccountAllowed(req, settings, member) {
+    return settings.mode === 'local' && !member && requestIsLoopback(req) && !rebindingReason(req);
+}
+function denyAccount(res) {
+    return sendError(res, 403, 'Open the local owner workspace to use this machine’s GitHub account.');
+}
+async function telegramSettings({ req, res, member, body, config }, action) {
+    if (member || !requestIsLoopback(req) || rebindingReason(req))
+        return sendError(res, 403, 'Open the owner workspace on the machine running the gateway.');
+    if (!config.telegram)
+        return sendError(res, 503, 'Telegram setup is unavailable in this workspace.');
+    const headers = { 'cache-control': 'no-store' };
+    try {
+        const result = action === 'save' ? await config.telegram.save(body) : await config.telegram[action]();
+        return sendJSON(res, 200, result, headers);
+    }
+    catch (error) {
+        return sendJSON(res, 400, { error: error.message }, headers);
+    }
+}
 const ROUTES = [
+    { method: 'GET', path: '/api/telegram/settings', sameOrigin: true, run: ctx => telegramSettings(ctx, 'status') },
+    { method: 'POST', path: '/api/telegram/settings', body: true, run: ctx => telegramSettings(ctx, 'save') },
+    { method: 'POST', path: '/api/telegram/pair', body: true, run: ctx => telegramSettings(ctx, 'pair') },
+    { method: 'POST', path: '/api/telegram/disconnect', body: true, run: ctx => telegramSettings(ctx, 'disconnect') },
+    { method: 'GET', path: '/api/github/account/repos', sameOrigin: true, run: async ({ req, res, settings, member, url }) => {
+            if (!localAccountAllowed(req, settings, member))
+                return denyAccount(res);
+            const page = Number(url.searchParams.get('page') || 1);
+            try {
+                return sendJSON(res, 200, await accountRepos(page), { 'cache-control': 'no-store' });
+            }
+            catch (error) {
+                if (error instanceof GithubSignInRequired)
+                    return sendJSON(res, 401, { signInRequired: true, error: error.message }, { 'cache-control': 'no-store' });
+                throw error;
+            }
+        } },
+    { method: 'POST', path: '/api/github/account/login', body: true, run: async ({ req, res, settings, member }) => {
+            if (!localAccountAllowed(req, settings, member))
+                return denyAccount(res);
+            const controller = new AbortController();
+            res.once('close', () => controller.abort());
+            res.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' });
+            const emit = event => { if (!res.destroyed)
+                res.write(JSON.stringify(event) + '\n'); };
+            try {
+                await githubLogin(code => emit({ code }), controller.signal);
+                emit({ connected: true });
+            }
+            catch (error) {
+                emit({ error: error.message });
+            }
+            res.end();
+        } },
     { method: 'POST', path: '/api/triage', body: true, run: ({ res, body, config }) => handleTriage(res, body, config) },
     { method: 'POST', path: '/api/intelligence/fix', body: true, run: ({ req, res, body, config }) => handleFix(res, body, config.runAgent, { owner: hashFixOwner(req), store: config.fixStore, complete: config.reviewComplete }) },
     { method: 'POST', path: '/api/github/webhook', body: true, raw: true, run: ({ req, res, config }) => handleGithubWebhook(req, res, config.githubAutomation) },
@@ -91,6 +149,8 @@ const ROUTES = [
         run: ({ res, body, config }) => body?.connection === 'hermes'
             ? (config.hermes || hermesWeb).chat(res, body) : proxyChat(res, body),
     },
+    { method: 'POST', path: '/api/ai/models', body: true,
+        run: ({ req, res, body }) => handleAiModels(res, body, requestIsLoopback(req) && !rebindingReason(req)) },
     { method: 'GET', path: '/api/hermes', sameOrigin: true,
         run: ({ res, config }) => (config.hermes || hermesWeb).status(res) },
     {

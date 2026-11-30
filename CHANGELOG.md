@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.0.0 — 2026-11-30
+
+- Browse and search GitHub repositories with descriptions in the workspace, macOS source build and terminal. Connect a GitHub account from the picker.
+- Pair your own Telegram bot in System settings. Use buttons for repository browsing, explanations, docs, dependency images, and local working-tree review.
+- In AI Connection, continue with Hermes or choose an API-key provider, fetch its model list, and select a model. Custom endpoints support manual model entry.
+- Generate evidence-linked feature build briefs and export Change Stack review handoffs tied to the original comparison.
+
+See the [2.0.0 release notes](docs/RELEASE_2.0.0.md).
+
 ## 1.5.0 — 2026-11-25
 
 - Added **update detection and controlled updates** across CLI, server HTTP API,

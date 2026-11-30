@@ -172,13 +172,13 @@ export async function fetchMcpCommand() {
 // Streams an OpenAI-compatible chat completion through the local proxy.
 // Yields text deltas as they arrive; throws with the provider's message on
 // a non-200 from upstream.
-export async function* streamExplain({ connection = 'api', baseUrl = '', apiKey = '', model = '', messages, maxTokens = 1200, providerOptions = {}, purpose = '', signal = undefined as AbortSignal | undefined }) {
+export async function* streamExplain({ connection = 'api', apiProvider = '', baseUrl = '', apiKey = '', model = '', messages, maxTokens = 1200, providerOptions = {}, purpose = '', signal = undefined as AbortSignal | undefined }) {
   const res = await fetch('/api/explain', {
     signal,
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(connection === 'hermes' ? { connection, messages, stream: true, ...(purpose === 'diagram' ? { purpose } : {}) }
-      : { baseUrl, apiKey, model, messages, stream: true, max_tokens: maxTokens, ...providerOptions }),
+      : { ...(apiProvider ? { apiProvider } : {}), baseUrl, apiKey, model, messages, stream: true, max_tokens: maxTokens, ...providerOptions }),
   });
 
   if (!res.ok) {

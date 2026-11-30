@@ -1,5 +1,6 @@
 import http from 'node:http';
 import type { UpdateRouteConfig } from './apiUpdate.js';
+import { TelegramGateway } from './telegramGateway.js';
 export declare const CONFIG: {
     projectRoot: string;
     publicDir: string;
@@ -10,6 +11,7 @@ export declare function createServer(config?: typeof CONFIG & import('./apiTriag
     fixStore?: import('./fixStore.js').FixStore;
     configPath?: string;
     getSettings?: () => Promise<import('../shared/contracts.js').Settings>;
+    telegram?: TelegramGateway;
     boot?: {
         host: string;
         port: number;

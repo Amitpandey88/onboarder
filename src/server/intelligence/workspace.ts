@@ -285,7 +285,7 @@ export async function revisionFileSource(root: string, ref: string, signal?: Abo
       texts.set(file, value); return value;
     },
   };
-  return { source, texts, revision };
+  return { source, texts, revision, get paths() { return [...entries.keys()]; } };
 }
 /** Read immutable Git objects without checkout, hooks, or repository scripts. */
 async function snapshotFromCapture(capture: Awaited<ReturnType<typeof revisionFileSource>>, config: IntelligenceConfig, options: { signal?: AbortSignal; maxFiles?: number }): Promise<Snapshot> {

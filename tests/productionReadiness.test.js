@@ -81,7 +81,8 @@ test('provider URLs preserve Azure query parameters and form valid Gemini JSON r
   assert.equal(new URL(azure.url).pathname, '/openai/deployments/demo/chat/completions');
   assert.equal(new URL(azure.url).searchParams.get('api-version'), '2024-10-21');
   const gemini = buildChatRequest({ ...input, apiKey: 'AIza' + 'x'.repeat(30) }, false);
-  assert.equal(new URL(gemini.url).searchParams.get('key'), 'AIza' + 'x'.repeat(30));
+  assert.equal(new URL(gemini.url).searchParams.get('key'), null);
+  assert.equal(gemini.headers['x-goog-api-key'], 'AIza' + 'x'.repeat(30));
   assert.match(new URL(gemini.url).pathname, /:generateContent$/);
 });
 test('browser never treats malformed answer events followed by DONE as successful', async t => {

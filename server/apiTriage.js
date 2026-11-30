@@ -30,12 +30,12 @@ export async function handleTriage(res, body, integrations = {}) {
             limits = reviewLimits(b.limits);
             if (b.provider !== undefined) {
                 const p = b.provider;
-                if (!p || typeof p !== 'object' || Array.isArray(p) || !['api', 'hermes'].includes(p.connection) || Object.keys(p).some(k => !['connection', 'baseUrl', 'model', 'apiKey'].includes(k)))
+                if (!p || typeof p !== 'object' || Array.isArray(p) || !['api', 'hermes'].includes(p.connection) || Object.keys(p).some(k => !['connection', 'baseUrl', 'model', 'apiKey', 'apiProvider'].includes(k)))
                     throw new Error('Choose API or Hermes connection settings.');
-                for (const k of ['baseUrl', 'model', 'apiKey'])
+                for (const k of ['baseUrl', 'model', 'apiKey', 'apiProvider'])
                     if (p[k] !== undefined && (typeof p[k] !== 'string' || p[k].length > 4096))
                         throw new Error('Invalid AI connection setting.');
-                provider = { connection: p.connection, baseUrl: p.baseUrl, model: p.model, apiKey: p.apiKey };
+                provider = { connection: p.connection, baseUrl: p.baseUrl, model: p.model, apiKey: p.apiKey, apiProvider: p.apiProvider };
             }
         }
         else if (b.provider !== undefined || b.limits !== undefined)
