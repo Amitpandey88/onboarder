@@ -4,17 +4,19 @@ Onboarder.app brings the existing analyzer, diagrams, code editor, Intelligence,
 Review, approved fixes and PR Triage into a Mac workspace. The shared interface
 also serves the browser; the CLI remains independently usable.
 
-The desktop package is versioned separately: **0.1.7 preview**, with core 1.5.0.
-Current builds target macOS 14 or later on Apple Silicon. The development preview is distributed from the
-[macOS preview release](https://github.com/Amitpandey88/onboarder/releases/tag/macos-v0.1.7). Intel cross-build code remains unverified and is not included in the
-retained downloads.
+The tagged 2.0.0 source includes the GitHub repository picker, your own Telegram
+bot setup, and provider and model selection in AI Connection. The published
+`macos-v0.1.7` download bundles core 1.5.0. Both target macOS 14 or later on
+Apple Silicon. [Download the 0.1.7 development preview](https://github.com/Amitpandey88/onboarder/releases/tag/macos-v0.1.7)
 
-## Build and run
+## Build the 2.0.0 workspace
 
-Use macOS, Node 24, Apple Command Line Tools, and the locked dependency files.
-Run the following inside this directory:
+Install Node 24 and Apple Command Line Tools. Run these commands from the
+root of a checkout for `v2.0.0`.
 
 ```sh
+npm ci --ignore-scripts
+cd integrations/macos
 npm ci --ignore-scripts
 npm run setup
 npm run stage
@@ -52,6 +54,10 @@ and stapled notarization checks must pass. The command never publishes artifacts
 Keep signing credentials out of source, logs and documentation.
 
 ## Working with projects
+
+- **Browse my GitHub repositories** on Project Home lists repositories with descriptions. The sign-in flow uses GitHub CLI.
+- **System → Telegram** connects a BotFather token to a private Telegram chat via a pairing code. The gateway runs while the Mac app is open.
+- **System → AI Connection** offers Hermes or an API key. Choose a provider, fetch models and select one, or use an OpenAI-compatible custom endpoint.
 
 - Open folders through the native chooser, typed paths, drag-and-drop, Open Recent
   or `open -a Onboarder /path/to/project`. Each folder has a separate window and
