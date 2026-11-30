@@ -1,13 +1,44 @@
-Onboarder **2.0.0** adds a searchable GitHub repository picker, a private Telegram workspace, and API-key provider presets with live model selection.
+Released November 30, 2026. Onboarder 2.0.0 adds a searchable GitHub repository picker, private Telegram access, and API-key setup with a live model list.
+
+[GitHub release](https://github.com/Amitpandey88/onboarder/releases/tag/v2.0.0) · [2.0.0 source](https://github.com/Amitpandey88/onboarder/tree/v2.0.0) · [Installation guide](/docs/installation/)
 
 ## New in 2.0.0
 
-- Choose **Browse my GitHub repositories** from project home or run `onboarder github browse`. The picker shows descriptions, visibility, and a GitHub sign-in option.
-- In **System → Telegram**, add your BotFather token and pair a private chat. Use buttons for documentation, explanations, file search, graph images, and read-only review. GitHub account browsing is opt-in.
-- In **System → AI Connection**, choose Hermes or set up your own API key. Pick a known provider or enter a custom OpenAI-compatible endpoint, fetch models, and select one.
-- Export an evidence-linked feature build brief or a Change Stack review handoff tied to the comparison.
+### Browse your GitHub repositories
 
-[2.0.0 source](https://github.com/Amitpandey88/onboarder/tree/v2.0.0) · [Release notes](https://github.com/Amitpandey88/onboarder/blob/v2.0.0/docs/RELEASE_2.0.0.md) · [Installation](/docs/installation/)
+Choose **Browse my GitHub repositories** on Project Home. The picker loads repositories your account can access, shows descriptions and visibility, and filters by name or description. Select a repository, then choose **Clone & open**. Sign in through GitHub CLI when prompted. In a terminal, run `onboarder github browse`.
+
+### Connect your own Telegram bot
+
+Open **System → Telegram**, enter your BotFather token, and pair a private chat with the displayed code. The bot’s buttons open saved projects, show explanations and docs, find files, and send dependency graphs as PNGs. It can also show recent commits and review the working tree of a saved local checkout. GitHub account browsing is opt-in. Keep Onboarder running for the gateway to respond.
+
+### Select an AI provider and model
+
+Open **System → AI Connection** and choose **Continue with Hermes** or **Set up my own API key**. Built-in providers include OpenAI, Anthropic, Gemini, OpenRouter, and DeepSeek. Enter your key, choose **Fetch models**, select a model, then save. For **Custom OpenAI-compatible provider**, enter the endpoint first. You can enter a model ID manually if the endpoint doesn’t list models.
+
+### Export build briefs and review handoffs
+
+Use **Explore → Details → Build brief** to write an evidence-linked brief for a file or declaration. In **Review**, export an agent prompt tied to the comparison. Committed-range handoffs can include Change Stack groups, affected callers, related tests, and patch coverage. [Change Stack guide](/docs/change-stack/)
+
+## Run 2.0.0
+
+Node.js 20 or later is required. To run this exact version, use the tagged checkout.
+
+```sh
+git clone --branch v2.0.0 https://github.com/Amitpandey88/onboarder.git
+cd onboarder
+npm ci --ignore-scripts
+npm run build
+node bin/onboarder.js --version
+node bin/onboarder.js start
+```
+
+The npm install command follows the registry’s `latest` tag. The prebuilt Mac preview is versioned separately. The 0.1.7 download bundles core 1.5.0, and the tagged 2.0.0 source includes the updated Mac workspace. [npm package](https://www.npmjs.com/package/codebase-onboarder) · [Mac preview](/docs/macos/) · [Mac build instructions](https://github.com/Amitpandey88/onboarder/blob/main/integrations/macos/README.md)
+
+## 2.0.0 verification
+
+- The release suite passed 1,102 tests with one optional skip. GitHub also passed the Node.js 20, 22, and 24 checks and the macOS and Windows CLI smoke tests.
+- The 2.0.0 npm archive installed offline and passed CLI and browser smoke tests.
 
 ## Previous release
 
