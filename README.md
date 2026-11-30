@@ -10,14 +10,14 @@
   <p>
     <a href="https://onboarder.amit.codes/">Website &amp; Docs</a> ·
     <a href="https://onboarder.amit.codes/docs/macos/">Onboarder for Mac</a> ·
-    <a href="https://github.com/Amitpandey88/onboarder/releases/tag/v1.5.0">Release v1.5.0</a> ·
+    <a href="https://github.com/Amitpandey88/onboarder/tree/v2.0.0">Release v2.0.0</a> ·
     <a href="https://github.com/Amitpandey88/onboarder/releases/tag/macos-v0.1.7">Mac v0.1.7</a> ·
     <a href="CHANGELOG.md">Changelog</a>
   </p>
 
   <p>
     <a href="https://onboarder.amit.codes/"><img src="https://img.shields.io/badge/DOCS-onboarder.amit.codes-2E5D43?style=flat-square&labelColor=1B1F27" alt="Docs"></a>
-    <a href="https://www.npmjs.com/package/codebase-onboarder"><img src="https://img.shields.io/badge/NPM-v1.5.0-F5C451?style=flat-square&labelColor=1B1F27" alt="npm version"></a>
+    <a href="https://www.npmjs.com/package/codebase-onboarder"><img src="https://img.shields.io/npm/v/codebase-onboarder?color=F5C451&style=flat-square&labelColor=1B1F27" alt="npm version"></a>
     <a href="https://github.com/Amitpandey88/onboarder/releases/tag/macos-v0.1.7"><img src="https://img.shields.io/badge/MACOS-v0.1.7%20Apple%20Silicon-4A7DF0?style=flat-square&labelColor=1B1F27" alt="macOS Preview"></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/LICENSE-MIT-3FA873?style=flat-square&labelColor=1B1F27" alt="MIT License"></a>
     <a href="package.json"><img src="https://img.shields.io/badge/RUNTIME%20DEPS-0-2E5D43?style=flat-square&labelColor=1B1F27" alt="Zero Dependencies"></a>
@@ -31,7 +31,7 @@
 **Drop a path. Get a map.**
 Onboarder is a local-first codebase visualizer, review workbench, and architecture explorer with **zero core runtime dependencies**. It reads a repository the way a senior engineer does — tracing entry points, import graphs, architectural layers, Change Stacks, dead exports, dependency drift, and Git hotspots across a terminal app, offline explorer, web UI, standalone MCP server, and native Apple Silicon Mac app.
 
-Core analysis runs on your machine with no account and no telemetry. Optional AI features connect to your configured OpenAI-compatible endpoint or Hermes profile.
+Core analysis runs on your machine with no account and no telemetry. Optional AI features connect through Hermes or your API key. Choose a provider and fetch its model list in System → AI Connection. For GitHub browsing, Telegram setup, and feature briefs, see the [2.0 release notes](docs/RELEASE_2.0.0.md).
 
 <div align="center">
   <a href="https://github.com/Amitpandey88/onboarder/blob/main/showcase/onboarder-showcase.mp4">
@@ -91,6 +91,9 @@ npm start
 Compiled artifacts live in `cli/`, `server/`, `shared/`, and `public/js/`; canonical TypeScript source lives in `src/`. Use `npm run dev` during active development.
 
 </details>
+
+### Repository companion preview
+
 
 ### Apple Silicon Mac App (`macos-v0.1.7`)
 

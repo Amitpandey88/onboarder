@@ -84,6 +84,7 @@ export interface Service {
     dependsOn?: string[];
 }
 export interface Manifest {
+    description?: string;
     entryPoints: string[];
     services: Service[];
     packageName: string;

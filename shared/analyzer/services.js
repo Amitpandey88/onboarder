@@ -7,6 +7,8 @@ export async function detectManifest(source) {
     try {
         const pkg = JSON.parse(await source.read('package.json'));
         manifest.packageName = pkg.name || '';
+        if (typeof pkg.description === 'string')
+            manifest.description = pkg.description.slice(0, 400);
         manifest.license = pkg.license || '';
         manifest.scripts = Object.keys(pkg.scripts || {});
         manifest.deps.npm = pkg.dependencies || {};

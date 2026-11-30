@@ -8,10 +8,10 @@ ROOT=Path(__file__).resolve().parent
 OUT=ROOT/'dist'
 CONTENT=ROOT/'content'
 BASE='https://onboarder.amit.codes'
-REV='20261125-v150'
+REV='20261130-v200'
 PAGES=json.loads((CONTENT/'pages.json').read_text())
 REFERENCE=json.loads((CONTENT/'reference.json').read_text())
-assert REFERENCE['version']=='1.5.0'
+assert REFERENCE['version']=='2.0.0'
 
 def slug(text):
     return re.sub(r'[^a-z0-9]+','-',text.lower()).strip('-')
@@ -127,7 +127,7 @@ def enrich_pages():
         html=re.sub(r'(<a[^>]*href="/docs/"[^>]*)(?: target="_blank"| rel="noopener noreferrer")',r'\1',html)
         html=re.sub(r'(<a[^>]*href="/docs/"[^>]*?) target="_blank"',r'\1',html)
         html=re.sub(r'(<a[^>]*href="/docs/"[^>]*?) rel="noopener noreferrer"',r'\1',html)
-        for asset in ['styles.css','atlas.css','info-pages.css','experience.js','script.js','theme-init.js','info-pages.js']:
+        for asset in ['styles.css','atlas.css','info-pages.css','experience.js','script.js','theme-init.js','info-pages.js','scroll.css','scroll.js']:
             html=re.sub(re.escape('/'+asset)+r'\?[^"\s]+','/'+asset+'?v='+REV,html)
         html=html.replace('</head>',f'<link rel="stylesheet" href="/site.css?v={REV}"><script src="/site.js?v={REV}" defer></script><meta property="og:image" content="{BASE}/assets/onboarder-showcase-poster.jpg"></head>')
         if file == OUT/'index.html':
@@ -171,6 +171,6 @@ for index,page in enumerate(PAGES):
     dest.write_text(html)
 (OUT/'docs/search-index.json').write_text(json.dumps(search,ensure_ascii=False,separators=(',',':'))+'\n')
 urls=['/']+['/'+p.name+'/' for p in (ROOT/'site').iterdir() if p.is_dir() and p.name!='assets']+['/docs/'+('' if p['slug']=='overview' else p['slug']+'/') for p in PAGES]
-(OUT/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join(f'<url><loc>{BASE}{u}</loc><lastmod>2026-11-25</lastmod></url>' for u in urls)+'</urlset>\n')
+(OUT/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join(f'<url><loc>{BASE}{u}</loc><lastmod>2026-11-30</lastmod></url>' for u in urls)+'</urlset>\n')
 (OUT/'robots.txt').write_text('User-agent: *\nAllow: /\nSitemap: '+BASE+'/sitemap.xml\n')
 print(f'Built {len(PAGES)} documentation pages, {len(search)} searchable sections, and {len(urls)} sitemap routes.')

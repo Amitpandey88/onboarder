@@ -7,6 +7,8 @@ import { reviewProfile } from '../shared/review/review.js';
 import type { ReviewMode, ReviewProfile } from '../shared/review/contracts.js';
 import { applyAIReview } from './reviewAI.js';
 import type { AIReviewOptions, ReviewProvider } from './reviewAI.js';
+import { reviewHandoffStack } from './changeStack.js';
+import { STALE_HANDOFF } from '../shared/review/handoff.js';
 import { reviewLimits } from './reviewContext.js';
 
 export async function handleReview(res: ServerResponse, body: unknown, integrations: Pick<AIReviewOptions, 'complete'> = {}) {
@@ -25,8 +27,8 @@ export async function handleReview(res: ServerResponse, body: unknown, integrati
         if (!b.provider || typeof b.provider !== 'object' || Array.isArray(b.provider)) throw new Error('Provide AI connection settings.');
         const value = b.provider as Record<string, unknown>;
         if (value.connection !== undefined && !['api', 'hermes'].includes(value.connection as string)) throw new Error('Choose the API or Hermes connection.');
-        for (const key of ['baseUrl', 'model', 'apiKey']) if (value[key] !== undefined && (typeof value[key] !== 'string' || (value[key] as string).length > 4096)) throw new Error('Invalid AI connection settings.');
-        provider = value.connection === 'hermes' ? { connection: 'hermes' } : { connection: 'api', baseUrl: value.baseUrl as string, model: value.model as string, apiKey: value.apiKey as string };
+        for (const key of ['baseUrl', 'model', 'apiKey', 'apiProvider']) if (value[key] !== undefined && (typeof value[key] !== 'string' || (value[key] as string).length > 4096)) throw new Error('Invalid AI connection settings.');
+        provider = value.connection === 'hermes' ? { connection: 'hermes' } : { connection: 'api', baseUrl: value.baseUrl as string, model: value.model as string, apiKey: value.apiKey as string, apiProvider: value.apiProvider as string };
       }
     } catch (error) { return sendError(res, 400, (error as Error).message); }
   }
@@ -34,6 +36,10 @@ export async function handleReview(res: ServerResponse, body: unknown, integrati
   let profile: ReviewProfile | undefined;
   try { if (b.profile !== undefined) profile = reviewProfile(b.profile); }
   catch (error) { return sendError(res, 400, (error as Error).message); }
+  if (b.handoffFingerprint !== undefined && (typeof b.handoffFingerprint !== 'string' || !/^[a-f0-9]{64}$/.test(b.handoffFingerprint) || b.ai === true)) {
+    return sendError(res, 400, 'Provide a captured review fingerprint for the local handoff check.');
+  }
+  if (b.handoffStack !== undefined && typeof b.handoffStack !== 'boolean') return sendError(res, 400, 'Handoff context must be on or off.');
   const abort = new AbortController();
   const close = () => { if (!res.writableEnded) abort.abort(); };
   res.once('close', close);
@@ -43,6 +49,17 @@ export async function handleReview(res: ServerResponse, body: unknown, integrati
     if (stream) { res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-cache, no-transform', 'x-accel-buffering': 'no' }); res.flushHeaders(); emit({ phase: 'Reading the selected Git comparison' }); }
     const options = { base: b.base as string || 'HEAD', head: b.head as string || '', mode: b.mode as ReviewMode || 'working', profile, signal: abort.signal };
     const report = await runReview(session.root, options);
+    if (b.handoffFingerprint !== undefined) {
+      if (b.handoffFingerprint !== report.fingerprint) return sendError(res, 409, STALE_HANDOFF);
+      const needsStack = b.handoffStack !== false && report.mode === 'range' && report.stats.filesChanged > 0;
+      const stack = needsStack ? await reviewHandoffStack(session.root, report, abort.signal) : undefined;
+      if (needsStack) {
+        const current = await runReview(session.root, options);
+        if (current.fingerprint !== report.fingerprint) return sendError(res, 409, STALE_HANDOFF);
+      }
+      if (!abort.signal.aborted) return sendJSON(res, 200, { fingerprint: report.fingerprint, stack }, { 'cache-control': 'no-store' });
+      return;
+    }
     if (b.ai === true) await applyAIReview(session.root, report, { ...options, provider, limits, ...integrations, onProgress: phase => { if (stream) emit({ phase }); } });
     if (!abort.signal.aborted) { if (stream) { emit({ report }); res.end(); } else sendJSON(res, 200, report); }
   } catch (error) {

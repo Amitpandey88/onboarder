@@ -35,6 +35,7 @@ import { scanOnServer, cleanupClone, streamExplain, fetchMcpStatus, startMcpServ
 import { canPickFolder, pickDirectory, browserFileSource } from '/js/fileSourceBrowser.js';
 import { renderInto, validateDiagram, wireNodeClicks, makePanzoom, downloadSvg } from '/js/diagramPane.js';
 import { setViewerTheme } from '/js/codeViewer.js';
+import { initAIConnectionPicker } from '/js/aiConnectionPicker.js';
 import * as llm from '/js/llm.js';
 import { buildTree, renderTree, resetOpenState, expandedToDepth } from '/js/tree.js';
 import { initMap, renderMap, toggleMapFolder } from '/js/mapView.js';
@@ -43,7 +44,9 @@ import { createConnectionFocus } from '/js/connectionFocus.js';
 import { gatherFileContext } from '/js/repoFiles.js';
 import * as inspector from '/js/inspector.js';
 import { buildTourStops, describeStop } from '/js/tour.js';
+import { initGithubAccountPicker } from '/js/githubAccountPicker.js';
 import { initAbout, renderAbout } from '/js/about.js';
+import { showFeatureBrief } from '/js/featureBriefDialog.js';
 import { initDocs, renderDocs, openDocTab } from '/js/docsView.js';
 import { initCodeTab, renderCode, revealLineInCode } from '/js/codeTab.js';
 import { initAnalysisPanel, renderAnalysisPanel, subscribeAnalysis } from '/js/analysisPanel.js';
@@ -74,7 +77,7 @@ const dom = {};
     'canvas', 'canvasContent', 'canvasEmpty', 'stageFoot', 'aiDrawBtn', 'docView', 'aboutView', 'codeView',
     'mmToggleBtn', 'mmCollapseBtn', 'threadControls', 'threadLockBtn', 'threadStatus', 'stageFilters', 'modeSwitch', 'nodeFilter', 'testsToggle', 'depthSelect',
     'tourbar', 'tourTitle', 'tourCount', 'tourPrev', 'tourNext', 'tourExit',
-    'drawerScrim', 'settingsDrawer', 'drawerClose', 'setBaseUrl', 'setApiKey', 'setModel',
+    'drawerScrim', 'settingsDrawer', 'drawerClose', 'setApiKey',
     'saveViewBtn', 'savedViewsBtn', 'intelligenceView', 'saveSettings', 'testSettings', 'settingsStatus', 'toast', 'brandNote', 'askBtn', 'askInput',
     'setConnection', 'apiConnection', 'hermesConnection', 'hermesConnectionStatus', 'hermesModel', 'hermesProvider', 'refreshHermes', 'aiConnectionNote',
     'graphView', 'graphCanvas', 'graphControls', 'graphReset', 'graphZoomIn', 'graphZoomOut', 'graphFit', 'graphSearchInput', 'graphSummary', 'graphTooltip',
@@ -180,6 +183,10 @@ dom.pathForm.addEventListener('submit', (event) => {
         return;
     }
     loadFromServer({ path }, 'Walking the file tree…');
+});
+initGithubAccountPicker(url => {
+    dom.gitInput.value = url;
+    dom.gitForm.querySelector('button[type="submit"]').focus();
 });
 dom.gitForm.addEventListener('submit', (event) => {
     event.preventDefault();
@@ -506,15 +513,11 @@ window.addEventListener('change-stack-review', ((event) => {
     if (!state.scan || !result?.review || result.review.evidence?.source !== 'git-diff')
         return;
     state.changeStack.result = result;
-    state.changeStack.base = result.base;
-    state.changeStack.head = result.head;
     state.changeStack.running = false;
-    state.review.report = result.review;
-    state.review.mode = 'range';
-    state.review.base = result.base;
-    state.review.head = result.head;
-    state.review.error = '';
-    state.review.origin = 'change-stack';
+    Object.assign(state.review, {
+        report: result.review, mode: 'range', base: state.changeStack.base, head: state.changeStack.head,
+        profile: result.review.configuration?.profileOverride || '', aiMode: false, error: '', origin: 'change-stack',
+    });
     setView('review');
 }));
 window.addEventListener('change-stack-return', () => { if (state.scan)
@@ -1132,6 +1135,7 @@ inspector.initInspector({
     // openFile would drop the person back on the map they came from.
     onOpenCode: openFileInCode,
     onDeepDive: openDeepDive,
+    onBuildBrief: path => showFeatureBrief(state, path, Boolean(state.browserSource), toast),
     onToast: toast,
 });
 // The About view owns its own rendering; it borrows these three from the shell.
@@ -1295,6 +1299,13 @@ dom.askInput.addEventListener('keydown', (event) => {
 let hermesInfo = null;
 let connectionCheck = null;
 let connectionTest = null;
+let settingsRevision = 0;
+const apiPicker = initAIConnectionPicker(() => {
+    settingsRevision++;
+    connectionTest?.abort();
+    dom.testSettings.disabled = false;
+    dom.settingsStatus.textContent = '';
+});
 async function refreshHermes() {
     connectionCheck?.abort();
     const controller = connectionCheck = new AbortController();
@@ -1325,9 +1336,11 @@ async function refreshHermes() {
 function syncAIConnection() {
     connectionCheck?.abort();
     connectionTest?.abort();
+    apiPicker.stop();
     const hermes = dom.setConnection.value === 'hermes';
     dom.apiConnection.hidden = hermes;
     dom.hermesConnection.hidden = !hermes;
+    document.getElementById('rememberKeyRow').hidden = hermes || !desktopHost();
     dom.saveSettings.disabled = dom.testSettings.disabled = false;
     dom.settingsStatus.textContent = '';
     dom.aiConnectionNote.textContent = hermes
@@ -1337,8 +1350,9 @@ function syncAIConnection() {
         void refreshHermes();
 }
 function readAISettings() {
-    return { connection: dom.setConnection.value, hermesModel: hermesInfo?.model || '',
-        baseUrl: dom.setBaseUrl.value.trim().replace(/\/+$/, ''), apiKey: dom.setApiKey.value, model: dom.setModel.value.trim() };
+    const connection = dom.setConnection.value;
+    const api = connection === 'hermes' ? llm.getSettings(false) : apiPicker.read();
+    return { ...api, connection, hermesModel: hermesInfo?.model || '' };
 }
 dom.setConnection.addEventListener('change', syncAIConnection);
 dom.refreshHermes.addEventListener('click', () => { void refreshHermes(); });
@@ -1353,27 +1367,28 @@ async function openSettings() {
     updateDrawer.close();
     const s = llm.getSettings(false);
     dom.setConnection.value = s.connection;
-    dom.setBaseUrl.value = s.baseUrl;
-    dom.setApiKey.value = s.apiKey;
-    dom.setModel.value = s.model;
+    apiPicker.open(s);
+    const revision = ++settingsRevision;
+    const remember = document.getElementById('rememberKey');
+    remember.checked = false;
     dom.settingsStatus.textContent = '';
     dom.settingsDrawer.hidden = false;
     dom.drawerScrim.hidden = false;
     syncAIConnection();
     dom.setConnection.focus();
     const host = desktopHost();
-    if (host) {
-        document.getElementById('rememberKeyRow').hidden = false;
+    if (host && s.baseUrl) {
         try {
             const saved = await host.credential('get', s.baseUrl);
-            if (!dom.settingsDrawer.hidden && dom.setBaseUrl.value === s.baseUrl) {
-                document.getElementById('rememberKey').checked = Boolean(saved);
-                if (saved)
+            if (!dom.settingsDrawer.hidden && revision === settingsRevision) {
+                remember.checked = Boolean(saved);
+                if (saved && !dom.setApiKey.value)
                     dom.setApiKey.value = saved;
             }
         }
         catch (error) {
-            dom.settingsStatus.textContent = error.message;
+            if (!dom.settingsDrawer.hidden && revision === settingsRevision)
+                dom.settingsStatus.textContent = error.message;
         }
     }
 }
@@ -1381,6 +1396,7 @@ function closeSettings() {
     const wasOpen = !dom.settingsDrawer.hidden;
     connectionCheck?.abort();
     connectionTest?.abort();
+    apiPicker.stop();
     dom.settingsDrawer.hidden = true;
     dom.drawerScrim.hidden = true;
     if (wasOpen)
@@ -1653,7 +1669,19 @@ dom.mcpStop.addEventListener('click', () => setMcpState('stop'));
 scheduleMcpPoll(0);
 void updateDrawer.check({ refresh: false, silent: true });
 dom.drawerScrim.addEventListener('click', closeSettings);
+function validateAISettings() {
+    if (dom.setConnection.value === 'hermes')
+        return Boolean(hermesInfo?.configured && hermesInfo?.available);
+    const error = apiPicker.validate();
+    if (error) {
+        dom.settingsStatus.className = 'drawer-status err';
+        dom.settingsStatus.textContent = error;
+    }
+    return !error;
+}
 dom.saveSettings.addEventListener('click', async () => {
+    if (!validateAISettings())
+        return;
     stopAiDraft();
     const settings = readAISettings();
     const host = desktopHost();
@@ -1676,12 +1704,9 @@ dom.saveSettings.addEventListener('click', async () => {
     }
 });
 dom.testSettings.addEventListener('click', async () => {
-    const settings = readAISettings();
-    if (settings.connection !== 'hermes' && (!settings.baseUrl || !settings.model)) {
-        dom.settingsStatus.className = 'drawer-status err';
-        dom.settingsStatus.textContent = 'Base URL and model are both needed.';
+    if (!validateAISettings())
         return;
-    }
+    const settings = readAISettings();
     dom.settingsStatus.className = 'drawer-status';
     dom.settingsStatus.textContent = settings.connection === 'hermes' ? 'Asking Hermes… first response may take a moment.' : 'Asking the endpoint…';
     const controller = connectionTest = new AbortController();

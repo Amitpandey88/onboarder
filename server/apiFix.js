@@ -74,10 +74,10 @@ async function handleFindingFix(res, b, integrations) {
             if (p) {
                 if (typeof p !== 'object' || Array.isArray(p) || p.connection !== undefined && !['api', 'hermes'].includes(p.connection))
                     throw new Error('Choose a configured API or Hermes connection.');
-                for (const key of ['baseUrl', 'model', 'apiKey'])
+                for (const key of ['baseUrl', 'model', 'apiKey', 'apiProvider'])
                     if (p[key] !== undefined && (typeof p[key] !== 'string' || p[key].length > 4096))
                         throw new Error('Invalid provider settings.');
-                provider = { connection: p.connection, baseUrl: p.baseUrl, model: p.model, apiKey: p.apiKey };
+                provider = { connection: p.connection, baseUrl: p.baseUrl, model: p.model, apiKey: p.apiKey, apiProvider: p.apiProvider };
             }
         }
         const options = { provider, limits: reviewLimits(b.limits), signal: abort.signal, complete: integrations.complete };

@@ -10,14 +10,14 @@ import { validToken, terminalInput } from './policy.mjs';
 import { cloneRepository } from './clones.mjs';
 
 const terminals = new Map(), jobs = new Set(), cloneOperations = new Map();
-let server, mcp, stopping = false, sweep = () => {}, resources, projectRoot;
+let server, mcp, telegram, stopping = false, sweep = () => {}, resources, projectRoot;
 const emit = event => { if (process.connected) process.send(event); };
 function killGroup(child, signal = 'SIGTERM') { try { process.kill(-child.pid, signal); } catch { try { child.kill(signal); } catch {} } }
 async function shutdown() {
   if (stopping) return; stopping = true;
   const owned = [...terminals.values()].filter(entry => !entry.ended).map(entry => entry.pty).concat([...jobs]);
   for (const child of owned) killGroup(child);
-  await Promise.race([Promise.all([mcp?.stop().catch(() => {}), new Promise(resolve => setTimeout(resolve, 600))]), new Promise(resolve => setTimeout(resolve, 1200))]);
+  await Promise.race([Promise.all([mcp?.stop().catch(() => {}), telegram?.stop().catch(() => {}), new Promise(resolve => setTimeout(resolve, 600))]), new Promise(resolve => setTimeout(resolve, 1200))]);
   for (const child of owned) killGroup(child, 'SIGKILL');
   sweep(); server?.close(); process.exit(0);
 }
@@ -30,9 +30,14 @@ process.on('message', async message => {
       const core = path.join(resources, 'core');
       const load = file => import(pathToFileURL(path.join(core, file)).href);
       const [{ createRouter }, { createMcpRunner }, { sweepClonesSync }, { DEFAULT_SETTINGS }] = await Promise.all([load('server/router.js'), load('server/mcp/runner.js'), load('server/sessions.js'), load('server/config.js')]);
+      if (process.env.ONBOARDER_DESKTOP_TELEGRAM === '1') {
+        const { TelegramGateway } = await load('server/telegramGateway.js');
+        telegram = new TelegramGateway(process.env.ONBOARDER_CONFIG + '.telegram.json');
+        void telegram.start();
+      }
       sweep = sweepClonesSync;
       mcp = createMcpRunner();
-      const router = createRouter({ projectRoot: core, publicDir: path.join(core, 'public'), sharedDir: path.join(core, 'shared'), mcp, getSettings: async () => DEFAULT_SETTINGS });
+      const router = createRouter({ projectRoot: core, publicDir: path.join(core, 'public'), sharedDir: path.join(core, 'shared'), mcp, telegram, getSettings: async () => DEFAULT_SETTINGS });
       let activeRequests = 0;
       server = http.createServer((req, res) => {
         if (!validToken(req.headers['x-onboarder-desktop-token'], message.token)) { res.writeHead(403); res.end('Desktop session required.'); return; }

@@ -1,0 +1,45 @@
+[
+  {
+    "id": "missing-address-guard",
+    "bug": true,
+    "description": "An optional shipping address can no longer be formatted when absent.",
+    "before": "export function city(address) { return address ? address.city : ''; }",
+    "after": "export function city(address) { return address.city; }"
+  },
+  {
+    "id": "empty-cart-accepted",
+    "bug": true,
+    "description": "Removing the empty-cart check allows an invalid order.",
+    "before": "export function order(items) { if (!items.length) throw Error('Empty order'); return items; }",
+    "after": "export function order(items) { return items; }"
+  },
+  {
+    "id": "async-price-contract",
+    "bug": true,
+    "description": "A caller sums numeric prices synchronously after a helper changes to return promises.",
+    "before": "export function price(item) { return item.cents; }",
+    "after": "export async function price(item) { return item.cents; }",
+    "related": "import { price } from './change.js';\nexport const total = items => items.reduce((sum, item) => sum + price(item), 0);"
+  },
+  {
+    "id": "last-item-skipped",
+    "bug": true,
+    "description": "The loop now skips its final element.",
+    "before": "export function total(items) { let result = 0; for (let i = 0; i < items.length; i++) result += items[i]; return result; }",
+    "after": "export function total(items) { let result = 0; for (let i = 0; i < items.length - 1; i++) result += items[i]; return result; }"
+  },
+  {
+    "id": "equivalent-cart-guard",
+    "bug": false,
+    "description": "The clarified empty-cart condition preserves the original result.",
+    "before": "export function order(items) { if (!items.length) throw Error('Empty order'); return items; }",
+    "after": "export function order(items) { if (items.length === 0) throw Error('Empty order'); return items; }"
+  },
+  {
+    "id": "equivalent-loop-bound",
+    "bug": false,
+    "description": "For integer indices, the new bound includes the same elements.",
+    "before": "export function total(items) { let result = 0; for (let i = 0; i < items.length; i++) result += items[i]; return result; }",
+    "after": "export function total(items) { let result = 0; for (let i = 0; i <= items.length - 1; i++) result += items[i]; return result; }"
+  }
+]

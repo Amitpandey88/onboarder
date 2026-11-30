@@ -1,4 +1,4 @@
-export declare function detectProvider(apiKey: any, baseUrl: any): "anthropic" | "gemini" | "openai";
+export declare function detectProvider(apiKey: any, baseUrl: any, apiProvider?: string): "anthropic" | "gemini" | "openai";
 export declare function extractRequestId(headers: any): any;
 export declare function buildChatRequest(body: Record<string, any>, stream?: boolean): {
     url: any;

@@ -106,7 +106,6 @@
     pending=false;
     const y=scrollY,h=innerHeight,headerHeight=header?.offsetHeight||90;
     if(progress)progress.style.transform=`scaleX(${clamp(y/documentHeight)})`;
-    header?.classList.toggle('is-scrolled',y>20);
     if(topButton)topButton.hidden=y<h;
     let activeLink=null;
     for(const link of links){const target=document.getElementById(new URL(link.href).hash.slice(1));if(target&&target.getBoundingClientRect().top<=h*.4)activeLink=link;}

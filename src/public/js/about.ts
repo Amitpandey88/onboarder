@@ -5,6 +5,7 @@
 // prose, the GitHub URL parsing, date formatting — are pure and exported for
 // that reason. Nothing here runs at import time.
 
+import { buildPrompt } from '../../shared/buildPrompt.js';
 import { escapeHtml } from './html.js';
 import { state } from './state.js';
 import { streamExplain } from './api.js';
@@ -17,7 +18,28 @@ let hooks = { onToast: (..._args: unknown[]) => {}, onOpenSettings: (..._args: u
 export function initAbout(options) {
   host = options.host;
   hooks = { ...hooks, ...options };
-  host.addEventListener('click', (event) => {
+  host.addEventListener('click', async (event) => {
+    if (event.target.closest('[data-build-prompt]')) {
+      const output = host.querySelector('[data-build-output]');
+      output.value = buildPrompt(state, host.querySelector('[data-build-goal]').value);
+      output.hidden = false;
+      host.querySelector('[data-build-copy]').hidden = false;
+      output.focus();
+      output.select();
+      return;
+    }
+    if (event.target.closest('[data-build-copy]')) {
+      const output = host.querySelector('[data-build-output]');
+      try {
+        await navigator.clipboard.writeText(output.value);
+        hooks.onToast('Build prompt copied.');
+      } catch {
+        output.focus();
+        output.select();
+        hooks.onToast('Copy the selected prompt using your keyboard.');
+      }
+      return;
+    }
     const b = event.target.closest('[data-stack-sum]');
     if (b) summarizeStackItem(b.dataset.stackSum);
   });
@@ -51,6 +73,19 @@ export function renderAbout() {
         ${aboutNum(Object.keys(scan.stats.languages).length, 'languages')}
       </div>
 
+      <details class="about-build">
+        <summary>Create a project build prompt</summary>
+        <div class="about-build-body">
+          <label>What would you like to build?
+            <input class="text-input" data-build-goal maxlength="180" placeholder="A similar project for my team">
+          </label>
+          <div class="about-build-actions">
+            <button class="btn btn-ink" type="button" data-build-prompt>Generate prompt</button>
+            <button class="btn btn-outline" type="button" data-build-copy hidden>Copy prompt</button>
+          </div>
+          <textarea class="text-input" rows="12" aria-label="Project build prompt" data-build-output readonly hidden></textarea>
+        </div>
+      </details>
       <h2 class="doc-section-h">Stack</h2>
       <div id="stackZone"></div>
 

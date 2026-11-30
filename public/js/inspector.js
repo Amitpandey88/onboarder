@@ -17,6 +17,7 @@ let clearFocusHandler = null;
 let inspHooks = {
     onOpenCode: (..._args) => { },
     onDeepDive: (..._args) => { },
+    onBuildBrief: (..._args) => { },
     onToast: (..._args) => { },
 };
 export function initInspector(options = {}) {
@@ -37,6 +38,9 @@ export function initInspector(options = {}) {
         }
         else if (action === 'dive') {
             inspHooks.onDeepDive?.(targetPath);
+        }
+        else if (action === 'brief') {
+            inspHooks.onBuildBrief(targetPath);
         }
         else if (action === 'copy') {
             if (navigator.clipboard) {
@@ -75,9 +79,10 @@ export function showFile(path, state) {
     const fout = facts.fanOut[path] || 0;
     const hist = history?.byPath?.[path];
     const actionsHtml = `
-    <div class="insp-actions" style="display:flex; gap:6px; margin: 6px 0 10px;">
+    <div class="insp-actions" style="display:flex; flex-wrap:wrap; gap:6px; margin: 6px 0 10px;">
       <button class="btn btn-ghost btn-sm" data-insp-action="code" data-path="${escapeHtml(path)}" title="Open file in Code view">Code</button>
       <button class="btn btn-ghost btn-sm" data-insp-action="dive" data-path="${escapeHtml(path)}" title="Open Deep Dive flowchart">Deep Dive →</button>
+      ${scan.allFiles.includes(path) ? `<button class="btn btn-ghost btn-sm" data-insp-action="brief" data-path="${escapeHtml(path)}">Build brief</button>` : ''}
       <button class="btn btn-ghost btn-sm" data-insp-action="copy" data-path="${escapeHtml(path)}" title="Copy relative path">Copy Path</button>
     </div>
   `;

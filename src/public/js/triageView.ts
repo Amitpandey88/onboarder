@@ -104,7 +104,7 @@ export function renderTriage(container: HTMLElement, context: { scanId: string |
   async function inspect(ai: boolean, urgency = false) {
     const item = selected(); if (!item || !data.page) return;
     if (ai && !isConfigured()) { error.textContent = 'Configure your AI connection in Settings first. Deterministic inspection remains available.'; error.hidden = false; return; }
-    const settings = getSettings(false), provider = settings.connection === 'hermes' ? { connection: 'hermes' } : { connection: 'api', baseUrl: settings.baseUrl, model: settings.model, apiKey: settings.apiKey };
+    const settings = getSettings(false), provider = settings.connection === 'hermes' ? { connection: 'hermes' } : { connection: 'api', apiProvider: settings.apiProvider, baseUrl: settings.baseUrl, model: settings.model, apiKey: settings.apiKey };
     const priority = container.querySelector<HTMLSelectElement>('[data-urgency]')?.value;
     const reason = container.querySelector<HTMLInputElement>('[data-urgency-reason]')?.value;
     if (urgency && priority && !reason?.trim()) { error.textContent = 'Give a reason for this exact-head urgency.'; error.hidden = false; return; }

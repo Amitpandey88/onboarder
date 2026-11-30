@@ -365,7 +365,7 @@ export async function revisionFileSource(root, ref, signal) {
             return value;
         },
     };
-    return { source, texts, revision };
+    return { source, texts, revision, get paths() { return [...entries.keys()]; } };
 }
 /** Read immutable Git objects without checkout, hooks, or repository scripts. */
 async function snapshotFromCapture(capture, config, options) {

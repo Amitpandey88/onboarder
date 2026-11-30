@@ -4,6 +4,7 @@ import type { ReviewContext, ReviewLimits } from '../shared/review/aiContracts.j
 export interface ReviewProvider {
     connection?: 'api' | 'hermes';
     baseUrl?: string;
+    apiProvider?: string;
     model?: string;
     apiKey?: string;
 }

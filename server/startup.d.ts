@@ -85,18 +85,18 @@ export declare function startupStatus(target?: {
 }>;
 export declare function installStartup({ configFile, log, target, run }?: Record<string, any>): Promise<{
     path?: undefined;
+    error?: undefined;
     ok: boolean;
     reason: string;
     loaded?: undefined;
     output?: undefined;
-    error?: undefined;
 } | {
     reason?: undefined;
+    error?: undefined;
     ok: boolean;
     path: any;
     loaded: boolean;
     output: string;
-    error?: undefined;
 } | {
     reason?: undefined;
     loaded?: undefined;

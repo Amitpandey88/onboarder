@@ -1,8 +1,7 @@
 /* Homepage motion and layout. Documentation keeps its established reading layout. */
 .scroll-home{--ease-out:cubic-bezier(.2,.65,.25,1);--reading:65ch}
-.scroll-home .header{position:sticky;top:0;z-index:40;background:var(--bg);transition:box-shadow .25s,border-color .25s}
-.scroll-home .header.is-scrolled{box-shadow:0 8px 28px #00000007}
-.page-progress{position:absolute;inset:auto 0 -2px;height:2px;overflow:hidden;pointer-events:none;background:transparent}
+.page-progress{position:absolute;left:0;right:0;bottom:0;height:2px;border-radius:999px;overflow:hidden;pointer-events:none;background:transparent;opacity:0;transition:left 320ms cubic-bezier(.22,1,.36,1),right 320ms cubic-bezier(.22,1,.36,1),opacity 260ms ease}
+.header.is-scrolled .page-progress{left:22px;right:22px;opacity:.92}
 .page-progress>span{display:block;width:100%;height:100%;background:var(--accent);transform:scaleX(0);transform-origin:left}
 .scroll-home :is(a,button){transition:color .2s,background-color .2s,border-color .2s,transform .2s}
 .scroll-home #navigation a[aria-current=location]{color:var(--accent)}

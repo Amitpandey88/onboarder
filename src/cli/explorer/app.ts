@@ -49,7 +49,7 @@ const VERSION = JSON.parse(
 // told once where the server went, and then never again.
 const HINT_MARKER = 'explorer-hint-v1';
 
-export async function runExplore({ target = null, flags = {}, out = console.log, err = console.error, version = VERSION }: Record<string, any> = {}) {
+export async function runExplore({ target = null, github = false, flags = {}, out = console.log, err = console.error, version = VERSION }: Record<string, any> = {}) {
   // The guard. `stdin` matters as much as `stdout`: a session with no input
   // source is a hang, and a hang in CI is worse than any error.
   if (!process.stdin.isTTY || !process.stdout.isTTY) {
@@ -65,7 +65,7 @@ export async function runExplore({ target = null, flags = {}, out = console.log,
   }
 
   if (!target) {
-    target = await chooseInitialSource(out);
+    target = await chooseInitialSource(out, github);
     if (!target) return 0;
   }
 
@@ -100,11 +100,13 @@ export async function runExplore({ target = null, flags = {}, out = console.log,
   return session({ repo, flags, out, err, version });
 }
 
-async function chooseInitialSource(out) {
-  const picker = new SourcePicker();
+async function chooseInitialSource(out, github: boolean) {
+  const picker = new SourcePicker(process.cwd(), out);
   const rl = readlinePromises.createInterface({ input: process.stdin, output: process.stdout });
   try {
-    out(await picker.view());
+    rl.once('SIGINT', () => rl.close());
+    rl.once('close', () => picker.cancel());
+    out(github ? await picker.openGithub() : await picker.view());
     for (;;) {
       const result = await picker.choose(await rl.question(picker.prompt));
       if (result.message) out(result.message);
@@ -161,7 +163,7 @@ function session({ repo, flags, out, err, version }) {
     rescan: () => reload(ctx, ctx.repo.root),
     loadRepo: (where) => reload(ctx, where),
     selectSource: async () => {
-      ctx.picker = new SourcePicker(ctx.repo.cloneDir ? process.cwd() : ctx.repo.root);
+      ctx.picker = new SourcePicker(ctx.repo.cloneDir ? process.cwd() : ctx.repo.root, out);
       return ctx.picker.view();
     },
     github: () => askGithub(ctx),
@@ -275,6 +277,7 @@ function session({ repo, flags, out, err, version }) {
   rl.on('close', () => {
     closed = true;
     agentAbort?.abort();
+    ctx.picker?.cancel();
     // The listener is removed on every exit path, including the interval one
     // below, so a session that ends by any route leaves stdout as it found it.
     if (onResize) process.stdout.off('resize', onResize);
@@ -286,6 +289,7 @@ function session({ repo, flags, out, err, version }) {
     if (closed) return;
     if (agentAbort) { agentAbort.abort(); out(dim('\n  Cancelling agent…')); return; }
     if (ctx.picker) {
+      ctx.picker.cancel();
       ctx.picker = null;
       out(dim('\n  Selection cancelled.'));
       rl.setPrompt(promptFor(ctx.repo));

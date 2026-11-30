@@ -2,7 +2,10 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-type Mode = 'menu' | 'browse' | 'entry';
+import { accountRepos, GithubSignInRequired } from '../../server/githubAccount.js';
+import { githubDeviceUrl, githubLogin } from '../../server/githubLogin.js';
+
+type Mode = 'menu' | 'browse' | 'entry' | 'github';
 
 function render(lines: string[]): string {
   const width = Math.max(1, Number(process.env.COLUMNS) || process.stdout.columns || 80);
@@ -26,8 +29,21 @@ export class SourcePicker {
   private directories: string[] = [];
   private readonly pageSize = 12;
 
-  constructor(start = process.cwd()) {
+  private account?: Awaited<ReturnType<typeof accountRepos>>;
+  private githubPage = 1;
+  private needsLogin = false;
+  private readonly controller = new AbortController();
+
+  constructor(start = process.cwd(), private notify = console.log) {
     this.location = path.resolve(start);
+  }
+
+  cancel() { this.controller.abort(); }
+
+  async openGithub() {
+    this.mode = 'github';
+    this.githubPage = 1;
+    return this.githubView();
   }
 
   get prompt(): string { return '  choose > '; }
@@ -39,6 +55,7 @@ export class SourcePicker {
       `  1  Use current folder  ${this.location}`,
       '  2  Browse folders on this device',
       '  3  Enter a folder path or Git URL',
+      '  4  Browse my GitHub repositories',
       '  q  Cancel',
       '',
     ]);
@@ -49,6 +66,7 @@ export class SourcePicker {
       '  Type `back` to return to the menu.',
       '',
     ]);
+    if (this.mode === 'github') return this.githubView();
     return this.browseView();
   }
 
@@ -68,6 +86,7 @@ export class SourcePicker {
         this.mode = 'entry';
         return { done: false, message: await this.view() };
       }
+      if (value === '4') return { done: false, message: await this.openGithub() };
       // A pasted path or URL should work immediately, without selecting 3 first.
       return this.validateTarget(value);
     }
@@ -81,6 +100,20 @@ export class SourcePicker {
     if (value === 'back') {
       this.mode = 'menu';
       return { done: false, message: await this.view() };
+    }
+    if (this.mode === 'github') {
+      if (value === 'login' && this.needsLogin) {
+        try {
+          await githubLogin(code => this.notify('  Open ' + githubDeviceUrl + ' and enter ' + code), this.controller.signal);
+        } catch (error) { return { done: false, message: '  ' + error.message + '  ·  login / retry / back' }; }
+      } else if (value === 'n' && this.account?.more) this.githubPage++;
+      else if (value === 'p' && this.githubPage > 1) this.githubPage--;
+      else if (value !== 'retry') {
+        const repo = /^\d+$/.test(value) && this.account?.repos[Number(value) - 1];
+        if (repo) return { done: true, target: repo.url, message: '' };
+        return { done: false, message: '  Choose a listed number or action.' };
+      }
+      return { done: false, message: await this.githubView() };
     }
     if (value === 'home') {
       this.location = os.homedir();
@@ -115,6 +148,25 @@ export class SourcePicker {
       if (result.done) return result;
     }
     return { done: false, message: '  Choose a listed folder, `use`, `..`, `home`, or paste a path.' };
+  }
+
+  private async githubView(): Promise<string> {
+    this.account = undefined;
+    this.needsLogin = false;
+    try {
+      const data = await accountRepos(this.githubPage);
+      this.account = data;
+      return render([
+        '', '  MY GITHUB REPOSITORIES  ·  ' + data.login,
+        ...data.repos.map((repo, i) => '  ' + (i + 1) + '  ' + repo.name + (repo.private ? ' (private)' : '')
+          + '  ·  ' + (repo.description || 'No description')),
+        ...(data.repos.length ? [] : ['  No repositories on this page.']),
+        ['  Page ' + data.page, data.more && 'n  Next', data.page > 1 && 'p  Previous', 'back  Menu', 'q  Cancel'].filter(Boolean).join('  ·  '), '',
+      ]);
+    } catch (error) {
+      this.needsLogin = error instanceof GithubSignInRequired;
+      return '  ' + error.message + '\n  ' + (this.needsLogin ? 'login  Sign in to GitHub  ·  ' : '') + 'retry  Try again  ·  back  Menu';
+    }
   }
 
   private async browseView(): Promise<string> {

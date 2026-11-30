@@ -44,6 +44,7 @@ export declare function revisionFileSource(root: string, ref: string, signal?: A
     source: FileSource;
     texts: Map<string, string>;
     revision: string;
+    readonly paths: string[];
 }>;
 export declare function revisionSnapshot(root: string, ref: string, config?: IntelligenceConfig, options?: {
     signal?: AbortSignal;

@@ -11,7 +11,7 @@ import { terminalText } from '../cli/agent/process.js';
 import { abortable } from '../shared/analyzer/scanControl.js';
 import { operationDeadline } from './security/deadline.js';
 
-export interface ReviewProvider { connection?: 'api' | 'hermes'; baseUrl?: string; model?: string; apiKey?: string }
+export interface ReviewProvider { connection?: 'api' | 'hermes'; baseUrl?: string; apiProvider?: string; model?: string; apiKey?: string }
 export interface ReviewCompletion { text: string; inputTokens?: number; outputTokens?: number; truncated?: boolean }
 export interface AIReviewOptions extends DiffOptions {
   profile?: ReviewProfile; provider?: ReviewProvider | null; limits?: Partial<ReviewLimits>;

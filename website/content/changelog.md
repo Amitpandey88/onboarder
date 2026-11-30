@@ -1,3 +1,16 @@
+Onboarder **2.0.0** adds a searchable GitHub repository picker, a private Telegram workspace, and API-key provider presets with live model selection.
+
+## New in 2.0.0
+
+- Choose **Browse my GitHub repositories** from project home or run `onboarder github browse`. The picker shows descriptions, visibility, and a GitHub sign-in option.
+- In **System → Telegram**, add your BotFather token and pair a private chat. Use buttons for documentation, explanations, file search, graph images, and read-only review. GitHub account browsing is opt-in.
+- In **System → AI Connection**, choose Hermes or set up your own API key. Pick a known provider or enter a custom OpenAI-compatible endpoint, fetch models, and select one.
+- Export an evidence-linked feature build brief or a Change Stack review handoff tied to the comparison.
+
+[2.0.0 source](https://github.com/Amitpandey88/onboarder/tree/v2.0.0) · [Release notes](https://github.com/Amitpandey88/onboarder/blob/v2.0.0/docs/RELEASE_2.0.0.md) · [Installation](/docs/installation/)
+
+## Previous release
+
 Onboarder **1.5.0** adds built-in update detection and controlled self-updates across the CLI, interactive chat and explorer, web workspace and HTTP API, alongside the updated **0.1.7 Apple Silicon Mac development preview**.
 
 ## New in 1.5.0

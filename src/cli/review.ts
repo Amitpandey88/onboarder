@@ -1,4 +1,6 @@
+import { reviewHandoff, STALE_HANDOFF } from '../shared/review/handoff.js';
 import { readSettings } from '../server/config.js';
+import { reviewHandoffStack } from '../server/changeStack.js';
 import { runReview } from '../server/review.js';
 import { applyAIReview } from '../server/reviewAI.js';
 import type { ReviewProvider } from '../server/reviewAI.js';
@@ -19,6 +21,7 @@ export async function configuredReviewProvider(flags: Record<string, any>, env: 
 export async function reviewCommand(folder: string, flags: Record<string, any>, env: NodeJS.ProcessEnv = process.env) {
   if (flags.staged && flags.head) throw new Error('Choose either --staged or --head.');
   if (flags.failOn && !Object.hasOwn(SEVERITY_RANK, flags.failOn)) throw new Error('Choose a valid --fail-on severity: critical, high, medium, low, or info.');
+  if (flags.prompt && (flags.json || flags.sarif)) throw new Error('Choose one review export format.');
   const root = expandHome(folder);
   const abort = new AbortController(), cancel = () => abort.abort();
   process.once('SIGINT', cancel); process.once('SIGTERM', cancel);
@@ -34,7 +37,14 @@ export async function reviewCommand(folder: string, flags: Record<string, any>, 
       const provider = await configuredReviewProvider(flags, env);
       await applyAIReview(root, report, { ...options, provider, limits, onProgress: phase => { if (!flags.json && !flags.sarif && process.stderr.isTTY) process.stderr.write(phase + '…\n'); } });
     }
-    console.log(flags.sarif ? JSON.stringify(reviewSarif(report), null, 2) : flags.json ? JSON.stringify(report, null, 2) : reviewMarkdown(report));
+    if (flags.prompt) {
+      const stack = await reviewHandoffStack(root, report, abort.signal);
+      const current = await runReview(root, options);
+      if (current.fingerprint !== report.fingerprint) throw new Error(STALE_HANDOFF);
+      console.log(reviewHandoff(report, { checked: true, stack }));
+    } else {
+      console.log(flags.sarif ? JSON.stringify(reviewSarif(report), null, 2) : flags.json ? JSON.stringify(report, null, 2) : reviewMarkdown(report));
+    }
     if (report.ai && !['completed', 'skipped'].includes(report.ai.status)) return 2;
     return flags.failOn && report.findings.some(f => SEVERITY_RANK[f.severity] >= SEVERITY_RANK[flags.failOn]) || report.checks.some(c => c.id === 'conflicts' && c.status === 'fail') ? 1 : 0;
   } finally { process.off('SIGINT', cancel); process.off('SIGTERM', cancel); }

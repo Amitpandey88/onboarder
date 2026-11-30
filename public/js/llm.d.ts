@@ -10,6 +10,7 @@ export declare function getSettings(displayModel?: boolean): {
     baseUrl: string;
     model: string;
     hermesModel: string;
+    apiProvider: string;
     apiKey: string;
 };
 export declare function saveSettings(settings: any): void;
