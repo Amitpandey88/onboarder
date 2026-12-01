@@ -1,7 +1,7 @@
 # Onboarder public website and documentation
 
 Static source for https://onboarder.amit.codes/ and `/docs/`, describing
-Onboarder **2.0.0**. The website is separate from the repository-scanning web app.
+Onboarder **2.1.0**. The website is separate from the repository-scanning web app.
 It has no runtime package dependencies or application server.
 
 - `site/`: homepage, support/legal pages, shared theme, scripts, and local assets.
@@ -14,17 +14,17 @@ It has no runtime package dependencies or application server.
   search targets, and complete command/tool coverage.
 - `extract-reference.mjs`: updates reference metadata from a compiled checkout.
 
-## 2.0.0 documentation
+## 2.1.0 documentation and media
 
-The [2.0.0 changelog](https://onboarder.amit.codes/docs/changelog/) covers the
-GitHub repository picker, Telegram setup, API-key model discovery, and
-feature briefs. The [installation guide](https://onboarder.amit.codes/docs/installation/)
-links the exact GitHub tag. The homepage npm command follows npm’s `latest`
-tag, and the prebuilt Mac download is versioned separately.
+The [2.1.0 changelog](https://onboarder.amit.codes/docs/changelog/) covers sidebar layouts,
+the About and Home toolbar icons, and the updated Settings flow. The
+[installation guide](https://onboarder.amit.codes/docs/installation/) links the exact GitHub tag.
 
-Build revision `20261130-v200` retains the live site’s navigation and responsive
-styles. Validation checked 42 HTML pages, 3,761 links and assets, and 322 search
-targets. The deployed homepage and changelog passed at 390 px and 1440 px.
+[![Onboarder 2.1.0 workspace in dark mode](https://raw.githubusercontent.com/Amitpandey88/onboarder/v2.1.0/website/site/assets/onboarder-2.1.0-poster.jpg)](https://onboarder.amit.codes/#film)
+
+The homepage uses 2.1.0 light and dark workspace captures and a 24-second
+walkthrough. Build revision `20261201-v210`. The npm installation command
+follows the registry’s `latest` tag. Mac downloads are versioned separately.
 
 ## Build and preview
 
@@ -67,9 +67,7 @@ release. The metadata extraction does not call tools or read user configuration.
 - The existing `im-theme` preference is preserved across the product and
   amit.codes domains. `/cookies/` resets it.
 - Fonts, screenshots, the brand mark, and showcase film are hosted locally.
-- Web screenshots retain their real 1.0.5 provenance in both themes. The terminal
-  screenshot is a labeled 1.0.4 controlled example, not a live AI quality claim.
-  Version 1.1.0 review/fix/triage capabilities are documented separately.
+- Workspace and offline terminal captures use the 2.1.0 source and a sample Markdown notebook. Older numbered screenshots record earlier releases.
 
 ## Deployment
 

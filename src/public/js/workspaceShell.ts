@@ -1,11 +1,12 @@
 import { initWorkspaceTooltips } from './tooltips.js';
-import type { AppearanceState } from './desktopHost.js';
+import type { AppearanceState, SidebarLayout } from './desktopHost.js';
 import { desktopHost } from './desktopHost.js';
 import { initTelegramSettings } from './telegramSettings.js';
 import { escapeHtml } from './html.js';
 
 interface Recent { path: string; name: string; openedAt: number }
 const RECENTS = 'onboarder.projects.v1';
+const SIDEBAR_LAYOUT = 'onboarder.sidebarLayout';
 const read = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
 const write = (key: string, value: string) => { try { localStorage.setItem(key, value); } catch { /* Optional preference. */ } };
 
@@ -16,6 +17,15 @@ export function initWorkspaceShell(openProject: (path: string) => void) {
   let cloning = false;
   let cloneStorage: 'permanent' | 'temporary' = 'permanent';
   const small = window.matchMedia('(max-width: 900px)');
+  const sidebarSetting = el('sidebarLayoutSetting') as HTMLSelectElement;
+  const navToggle = el('navToggle');
+  const navScrim = el('navScrim');
+  const workspaceNav = el('workspaceNav');
+  const navItems = el('workspaceNavItems');
+  const navScrollControls = el('navScrollControls');
+  const navScrollLeft = el('navScrollLeft');
+  const navScrollRight = el('navScrollRight');
+  let sidebarLayout: SidebarLayout = 'vertical';
   let root = '';
   let terminalReady: Promise<{ toggle(): Promise<void>; hide(): void }> | undefined;
   let terminalAttempt = 0;
@@ -24,16 +34,16 @@ export function initWorkspaceShell(openProject: (path: string) => void) {
   try { const saved = JSON.parse(read(RECENTS) || '[]'); if (Array.isArray(saved)) recents = saved.filter(v => v && typeof v.path === 'string' && typeof v.name === 'string' && Number.isFinite(v.openedAt)).slice(0, 12); } catch {}
   const error = (e: unknown) => { const message = e instanceof Error ? e.message : String(e); el('landingError').textContent = message; el('landingError').hidden = false; if (root) { el('workspaceNoticeText').textContent = message; el('workspaceNotice').hidden = false; } };
   el('dismissWorkspaceNotice').addEventListener('click', () => { el('workspaceNotice').hidden = true; });
-  let aboutTrigger: HTMLElement | null = null;
-  function openAboutOnboarder(trigger: HTMLElement) {
-    aboutTrigger = trigger; closeNav(); document.dispatchEvent(new CustomEvent('workspace-close-drawers'));
+  const about = el('aboutOnboarderDialog') as HTMLDialogElement;
+  el('aboutOnboarderBtn').addEventListener('click', () => {
+    closeNav();
+    document.dispatchEvent(new CustomEvent('workspace-close-drawers'));
     (el('uiSettingsDialog') as HTMLDialogElement).close();
-    el('aboutOnboarderBuild').textContent = host ? 'Mac app preview' + (desktopVersion ? ' ' + desktopVersion : '') : 'Web workspace';
-    const dialog = el('aboutOnboarderDialog') as HTMLDialogElement; if (!dialog.open) dialog.showModal();
-  }
-  for (const id of ['aboutOnboarderBtn', 'landingAboutBtn']) el(id).addEventListener('click', () => openAboutOnboarder(el(id)));
-  el('aboutOnboarderClose').addEventListener('click', () => (el('aboutOnboarderDialog') as HTMLDialogElement).close());
-  el('aboutOnboarderDialog').addEventListener('close', () => { if (aboutTrigger?.getClientRects().length) aboutTrigger.focus({ preventScroll: true }); else el('appearanceHeaderBtn').focus(); });
+    el('aboutOnboarderBuild').textContent = host ? 'Mac app preview' : 'Web workspace';
+    if (!about.open) about.showModal();
+  });
+  el('aboutOnboarderClose').addEventListener('click', () => about.close());
+  about.addEventListener('close', () => el('aboutOnboarderBtn').focus({ preventScroll: true }));
   const openPath = (path: string) => host ? void host.openProject(path).catch(error) : openProject(path);
   function busy(message: string, detail = 'Reading files and preparing your workspace…') {
     el('projectLoading').hidden = false; el('openingTitle').textContent = message; el('openingDetail').textContent = detail;
@@ -53,6 +63,7 @@ export function initWorkspaceShell(openProject: (path: string) => void) {
   function applyAppearance(state: AppearanceState) {
     document.body.dataset.motion = state.reducedMotion ? 'reduced' : 'system';
     (el('motionSetting') as HTMLSelectElement).value = state.motion;
+    setSidebarLayout(state.sidebarLayout);
   }
   function setCloneStorage(value: 'permanent' | 'temporary') {
     cloneStorage = value;
@@ -64,20 +75,19 @@ export function initWorkspaceShell(openProject: (path: string) => void) {
     (el('aboutOnboarderDialog') as HTMLDialogElement).close();
     closeNav(); document.dispatchEvent(new CustomEvent('workspace-close-drawers'));
     if (host) {
-      el('systemUpdatesRow').hidden = false;
       try { const prefs = await host.preferences(); applyAppearance(prefs.appearance); setCloneStorage(prefs.cloneStorage); } catch (e) { error(e); }
     }
-    else { el('defaultCloneSettingRow').hidden = true; el('systemUpdatesRow').hidden = true; }
+    else el('defaultCloneSettingRow').hidden = true;
     const dialog = el('uiSettingsDialog') as HTMLDialogElement; if (!dialog.open) dialog.showModal();
   }
   initTelegramSettings(() => { void openUISettings(); });
-  for (const id of ['appearanceSettingsBtn', 'appearanceHeaderBtn']) el(id).addEventListener('click', () => { void openUISettings(); });
-  el('systemUpdatesBtn').addEventListener('click', () => {
+  el('appearanceHeaderBtn').addEventListener('click', () => { void openUISettings(); });
+  el('settingsUpdatesBtn').addEventListener('click', () => {
     (el('uiSettingsDialog') as HTMLDialogElement).close();
-    document.dispatchEvent(new CustomEvent('workspace-open-updates', { detail: { refresh: true } }));
+    document.dispatchEvent(new CustomEvent('workspace-open-updates', { detail: { refresh: false } }));
   });
   el('uiSettingsClose').addEventListener('click', () => (el('uiSettingsDialog') as HTMLDialogElement).close());
-  el('uiSettingsDialog').addEventListener('close', () => { if (el('settingsDrawer').hidden) el('appearanceHeaderBtn').focus(); });
+  el('uiSettingsDialog').addEventListener('close', () => { if (el('settingsDrawer').hidden && el('updateDrawer').hidden && el('serverDrawer').hidden) el('appearanceHeaderBtn').focus(); });
   el('motionSetting').addEventListener('change', () => {
     const motion = (el('motionSetting') as HTMLSelectElement).value as 'system' | 'reduced';
     if (host) void host.preferences({ motion }).then(value => applyAppearance(value.appearance)).catch(error);
@@ -86,8 +96,6 @@ export function initWorkspaceShell(openProject: (path: string) => void) {
   const rememberStorage = (value: 'permanent' | 'temporary') => { setCloneStorage(value); if (host) void host.preferences({ cloneStorage: value }).catch(error); };
   el('defaultCloneSetting').addEventListener('change', () => rememberStorage((el('defaultCloneSetting') as HTMLSelectElement).value as 'permanent' | 'temporary'));
   el('cloneStorage').addEventListener('change', event => rememberStorage((event.target as HTMLInputElement).value as 'permanent' | 'temporary'));
-  el('navHomeBtn').addEventListener('click', () => { closeNav(); el('projectHomeBtn').click(); });
-  el('projectHomeBtn').addEventListener('click', () => { if (host) void host.home().catch(error); else if (root) el('newRepoBtn').click(); });
   el('repoChip').addEventListener('click', () => { if (host) void host.reveal().catch(error); else if (root) void navigator.clipboard.writeText(root).catch(error); });
   document.body.dataset.motion = read('onboarder.motion') || 'system';
   function renderRecents() {
@@ -97,16 +105,96 @@ export function initWorkspaceShell(openProject: (path: string) => void) {
   el('recentProjectList').addEventListener('click', event => { const button = (event.target as Element).closest<HTMLElement>('[data-recent]'); if (button) openPath(recents[Number(button.dataset.recent)].path); });
   el('clearRecents').addEventListener('click', () => { recents = []; write(RECENTS, '[]'); renderRecents(); void host?.clearRecents().catch(error); });
   renderRecents();
-  function closeNav() { document.body.dataset.navOpen = 'false'; el('navScrim').hidden = true; el('navToggle').setAttribute('aria-expanded', String(!small.matches && document.body.dataset.navCollapsed !== 'true')); }
-  el('navToggle').addEventListener('click', () => {
-    if (small.matches) { const show = document.body.dataset.navOpen !== 'true'; document.body.dataset.navOpen = String(show); el('navScrim').hidden = !show; el('navToggle').setAttribute('aria-expanded', String(show)); el('navToggle').dataset.tooltip = show ? 'Hide navigation' : 'Show navigation'; }
-    else { const hide = document.body.dataset.navCollapsed !== 'true'; document.body.dataset.navCollapsed = String(hide); el('navToggle').setAttribute('aria-expanded', String(!hide)); el('navToggle').dataset.tooltip = hide ? 'Show sidebar' : 'Hide sidebar'; window.dispatchEvent(new window.Event('resize')); }
+  const navState = document.body.dataset;
+  const usesNavDrawer = () => small.matches && sidebarLayout === 'vertical';
+
+  function refreshNavScroll() {
+    navScrollControls.hidden = sidebarLayout !== 'horizontal' || workspaceNav.clientWidth === 0 ||
+      navItems.scrollWidth <= workspaceNav.clientWidth + 1;
+    navScrollLeft.setAttribute('aria-disabled', String(navItems.scrollLeft <= 1));
+    navScrollRight.setAttribute('aria-disabled', String(navItems.scrollLeft + navItems.clientWidth >= navItems.scrollWidth - 1));
+  }
+
+  function revealActiveTab() {
+    if (sidebarLayout !== 'horizontal' || !navItems.clientWidth) return;
+    const tab = navItems.querySelector<HTMLElement>('.view-tab[aria-current="page"]');
+    if (!tab) return;
+    const bounds = navItems.getBoundingClientRect();
+    const item = tab.getBoundingClientRect();
+    const padding = 12;
+    if (item.left < bounds.left + padding) navItems.scrollBy({ left: item.left - bounds.left - padding });
+    else if (item.right > bounds.right - padding) navItems.scrollBy({ left: item.right - bounds.right + padding });
+  }
+
+  navItems.addEventListener('scroll', refreshNavScroll, { passive: true });
+  navItems.addEventListener('wheel', event => {
+    if (sidebarLayout !== 'horizontal' || event.ctrlKey || event.shiftKey || event.deltaX || !event.deltaY) return;
+    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? navItems.clientWidth : 1;
+    const next = Math.max(0, Math.min(navItems.scrollWidth - navItems.clientWidth, navItems.scrollLeft + event.deltaY * unit));
+    if (next === navItems.scrollLeft) return;
+    event.preventDefault();
+    navItems.scrollLeft = next;
+  }, { passive: false });
+  for (const [control, direction] of [[navScrollLeft, -1], [navScrollRight, 1]] as const) {
+    control.addEventListener('click', () => {
+      if (control.getAttribute('aria-disabled') !== 'true') navItems.scrollBy({ left: direction * navItems.clientWidth * .8 });
+    });
+  }
+  const navResize = new window.ResizeObserver(refreshNavScroll);
+  navResize.observe(workspaceNav);
+  navResize.observe(el('viewTabs'));
+
+  function syncNavToggle() {
+    const visible = !workspaceNav.hidden && (usesNavDrawer() ? navState.navOpen === 'true' : navState.navCollapsed !== 'true');
+    navScrim.hidden = !usesNavDrawer() || !visible;
+    navToggle.setAttribute('aria-expanded', String(visible));
+    const label = sidebarLayout === 'horizontal' || usesNavDrawer() ? 'navigation' : 'sidebar';
+    navToggle.dataset.tooltip = (visible ? 'Hide ' : 'Show ') + label;
+    refreshNavScroll();
+  }
+
+  function closeNav() {
+    delete navState.navOpen;
+    syncNavToggle();
+  }
+
+  function setSidebarLayout(value: string | null) {
+    const layout = value === 'horizontal' ? 'horizontal' : 'vertical';
+    sidebarSetting.value = layout;
+    if (navState.sidebarLayout === layout) return;
+    sidebarLayout = layout;
+    navState.sidebarLayout = layout;
+    delete navState.navCollapsed;
+    closeNav();
+    revealActiveTab();
+    window.dispatchEvent(new window.Event('resize'));
+  }
+
+  setSidebarLayout(host ? null : read(SIDEBAR_LAYOUT));
+  sidebarSetting.addEventListener('change', () => {
+    const layout = sidebarSetting.value as SidebarLayout;
+    if (host) void host.preferences({ sidebarLayout: layout }).then(value => applyAppearance(value.appearance)).catch(e => {
+      sidebarSetting.value = sidebarLayout;
+      error(e);
+    });
+    else {
+      setSidebarLayout(layout);
+      write(SIDEBAR_LAYOUT, layout);
+    }
   });
-  el('navScrim').addEventListener('click', closeNav);
+  navToggle.addEventListener('click', () => {
+    if (usesNavDrawer()) navState.navOpen = String(navState.navOpen !== 'true');
+    else navState.navCollapsed = String(navState.navCollapsed !== 'true');
+    syncNavToggle();
+    if (!usesNavDrawer()) {
+      revealActiveTab();
+      window.dispatchEvent(new window.Event('resize'));
+    }
+  });
+  navScrim.addEventListener('click', closeNav);
   el('viewTabs').addEventListener('click', event => { if ((event.target as Element).closest('.view-tab')) closeNav(); });
-  document.addEventListener('keydown', event => { if (event.key === 'Escape' && document.body.dataset.navOpen === 'true') { closeNav(); el('navToggle').focus(); } });
+  document.addEventListener('keydown', event => { if (event.key === 'Escape' && navState.navOpen === 'true') { closeNav(); navToggle.focus(); } });
   small.addEventListener('change', closeNav);
-  el('serverNav').addEventListener('click', () => { closeNav(); el('serverBtn').click(); });
   for (const [id, attr] of [['toggleFiles', 'hideFiles'], ['toggleInspector', 'hideDetails']]) {
     const panelId = id === 'toggleFiles' ? 'fileSidebar' : 'inspector';
     el(id).setAttribute('aria-controls', panelId);
@@ -165,14 +253,6 @@ export function initWorkspaceShell(openProject: (path: string) => void) {
         if (event.action === 'terminal') el('terminalToggle').click();
         if (event.action === 'check-updates') document.dispatchEvent(new CustomEvent('workspace-open-updates', { detail: { refresh: true } }));
       }
-      if (event.type === 'update-status' && event.status) {
-        const s = event.status;
-        el('systemUpdatesDetail').textContent = s.updateReadyToRestart
-          ? `Restart Onboarder to finish updating to v${s.pendingVersion}.`
-          : s.updateAvailable && s.latestVersion
-            ? `Version v${s.latestVersion} is available (installed v${s.currentVersion}).`
-            : `Onboarder for Mac v${s.currentVersion}.`;
-      }
       if (event.type === 'appearance') applyAppearance(event.appearance);
       if (event.type === 'clone-progress') { if (cloning) progress(event.phase, event.percent, event.detail); }
       if (event.type === 'backend-down') {
@@ -181,7 +261,17 @@ export function initWorkspaceShell(openProject: (path: string) => void) {
         const button = document.createElement('button'); button.className = 'btn btn-ghost'; button.textContent = 'Reload workspace'; button.onclick = () => location.reload(); banner.append(button); document.body.prepend(banner);
       }
     });
-    void host.initial().then(initial => { desktopVersion = initial.version; recents = initial.recents; renderRecents(); applyAppearance(initial.appearance); setCloneStorage(initial.cloneStorage); document.body.dataset.temporary = String(initial.temporary); if (initial.root) openProject(initial.root); }).catch(error);
+    void host.initial().then(initial => {
+      desktopVersion = initial.version;
+      const version = el('aboutOnboarderVersion');
+      if (version.textContent === 'Version unavailable') version.textContent = `Version ${initial.version}`;
+      recents = initial.recents;
+      renderRecents();
+      applyAppearance(initial.appearance);
+      setCloneStorage(initial.cloneStorage);
+      document.body.dataset.temporary = String(initial.temporary);
+      if (initial.root) openProject(initial.root);
+    }).catch(error);
   }
   if (!host) {
     document.addEventListener('dragover', event => { if (event.dataTransfer?.types.includes('Files')) { event.preventDefault(); el('homeDropzone').classList.add('is-dragging'); } });
@@ -198,7 +288,7 @@ export function initWorkspaceShell(openProject: (path: string) => void) {
     });
   }
   return {
-    busy, idle, progress,
+    busy, idle, progress, revealActiveTab,
     async clone(url: string) {
       if (!host || cloning) return;
       cloning = true; busy('Cloning repository…', cloneStorage === 'permanent' ? 'Choose where to keep it in the dialog.' : 'Preparing a temporary project…');
@@ -207,7 +297,8 @@ export function initWorkspaceShell(openProject: (path: string) => void) {
     loaded(path: string, name: string, temporary: boolean) {
       root = path; document.body.dataset.workspace = 'true';
       for (const id of ['workspaceNav', 'navToggle', 'toggleFiles', 'toggleInspector']) el(id).hidden = false;
-      el('terminalToggle').hidden = !host; el('navToggle').setAttribute('aria-expanded', 'true');
+      el('terminalToggle').hidden = !host;
+      syncNavToggle();
       for (const [attr, button] of [['hideFiles', 'toggleFiles'], ['hideDetails', 'toggleInspector']]) {
         const hide = read('onboarder.panel.' + root + '.' + attr) === 'true'; el('explorer').dataset[attr] = String(hide);
         el(button).setAttribute('aria-pressed', String(!hide)); el(button).setAttribute('aria-expanded', String(!hide));

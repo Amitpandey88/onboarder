@@ -28,7 +28,7 @@ npm install -g codebase-onboarder --prefer-online
 onboarder --version
 ```
 
-The npm command installs the version currently tagged latest on npm. For the exact 2.0.0 source, use the tagged checkout below. A newly published version can briefly be unavailable while npm processes it; do not replace it with an unrelated package. Set `ONBOARDER_NO_UPDATE_CHECK=1` to disable automatic background checks.
+The npm command installs the version currently tagged latest on npm. For the exact 2.1.0 source, use the tagged checkout below. A newly published version can briefly be unavailable while npm processes it; do not replace it with an unrelated package. Set `ONBOARDER_NO_UPDATE_CHECK=1` to disable automatic background checks.
 
 ## Build from source
 
@@ -61,10 +61,10 @@ npm uninstall -g codebase-onboarder
 Remove any login startup registration with `onboarder start startup remove` before uninstalling. Saved configuration, conversations, reports, and workspaces can remain on disk. Back up useful records and inspect the locations in [Configuration](/docs/configuration/) before deleting them.
 
 
-## Run 2.0.0 from GitHub
+## Run 2.1.0 from GitHub
 
 ```sh
-git clone --branch v2.0.0 https://github.com/Amitpandey88/onboarder.git
+git clone --branch v2.1.0 https://github.com/Amitpandey88/onboarder.git
 cd onboarder
 npm ci --ignore-scripts
 npm run build

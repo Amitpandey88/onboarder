@@ -21,7 +21,7 @@ document.querySelector('#copy-email')?.addEventListener('click',async()=>{
   const status=document.querySelector('#email-status');
   let copied=false;
   try{
-    await navigator.clipboard.writeText('hello@theamit.me');
+    await navigator.clipboard.writeText('hello@amit.codes');
     copied=true;
   }catch{
     const address=document.querySelector('.contact-email>a');
@@ -31,7 +31,7 @@ document.querySelector('#copy-email')?.addEventListener('click',async()=>{
     if(copied)selection.removeAllRanges();
   }
   if(copied){
-    status.textContent='Email address copied: hello@theamit.me';
+    status.textContent='Email address copied: hello@amit.codes';
     toast('Email address copied.');
-  }else status.textContent='Email address selected. Press Ctrl+C or Command+C to copy hello@theamit.me.';
+  }else status.textContent='Email address selected. Press Ctrl+C or Command+C to copy hello@amit.codes.';
 });

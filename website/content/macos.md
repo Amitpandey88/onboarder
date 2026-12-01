@@ -21,7 +21,7 @@ Choose **Clone Repository** to clone from GitHub or another supported Git host. 
 
 The [browser workspace](/docs/web/) and Mac app share Explore, Graph, Code, Docs, Intelligence, Deep Analysis, Heatmap, Insights, SBOM, Review, Triage, Diff and Workflows. **About project** shows repository details at the top of Explore; **About Onboarder** shows product links and credits at the bottom.
 
-**System** contains AI connection, Light/Dark/System appearance with icons, motion and clone-storage choices. Files and Details can be resized or collapsed in each view. Controls have solid rounded hover and focus states; Liquid Glass is removed. System reduced-motion settings take priority.
+In the 2.1.0 source build, **Settings** contains AI connection, appearance, motion, sidebar layout and clone-storage choices. Use the toolbar information icon to see the installed version. Files and Details can be resized or collapsed in each view. Controls have solid rounded hover and focus states; Liquid Glass is removed. System reduced-motion settings take priority.
 
 ## Shell and Onboarder Chat
 

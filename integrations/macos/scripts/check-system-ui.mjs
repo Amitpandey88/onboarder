@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 export async function checkSystemSettings(page) {
   await page.waitForFunction(() => document.body.dataset.ready === 'true');
   assert.equal(await page.locator('.topbar #themeBtn, .topbar #settingsBtn, #settingsNav').count(), 0);
-  assert.equal(await page.locator('#appearanceHeaderBtn').getAttribute('aria-label'), 'System');
+  assert.equal(await page.locator('#appearanceHeaderBtn').getAttribute('aria-label'), 'Settings');
   await page.locator('#appearanceHeaderBtn').click();
   await page.locator('#uiSettingsDialog[open]').waitFor();
-  assert.equal(await page.locator('#uiSettingsTitle').textContent(), 'System');
+  assert.equal(await page.locator('#uiSettingsTitle').textContent(), 'Settings');
   assert.equal(await page.locator('#themeOptions svg').count(), 3);
   for (const mode of ['Dark', 'Light']) {
     await page.locator('#theme' + mode).check();
@@ -30,5 +30,5 @@ export async function checkSystemSettings(page) {
   assert.equal(await page.locator('#settingsDrawer').isVisible(), false);
   assert.equal(await page.evaluate(() => document.activeElement.id), 'appearanceHeaderBtn');
   await page.locator('#appearanceHeaderBtn').click();
-  return { label: 'System', themeIcons: 3, explicitThemes: true, followsDevice: true, savedChoice: true, aiConnectionEntry: true, focusReturn: true };
+  return { label: 'Settings', themeIcons: 3, explicitThemes: true, followsDevice: true, savedChoice: true, aiConnectionEntry: true, focusReturn: true };
 }

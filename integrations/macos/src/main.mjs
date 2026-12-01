@@ -140,7 +140,7 @@ register('update', async (_record, actionName, input) => {
   if (actionName === 'check') return updater.checkForUpdates({ force: validated.force !== false });
   if (actionName === 'install') return updater.installUpdate({ mode: validated.mode || 'auto' });
   if (actionName === 'restart') { updater.restartApp(); return updater.getStatus(); }
-  if (actionName === 'dismiss') return updater.dismissVersion(validated.version);
+  if (actionName === 'dismiss') return updater.dismissVersion(validated.version, validated.viewed);
   if (actionName === 'set-auto-check') return updater.setAutoCheck(validated.autoCheck);
   if (actionName === 'open-release') {
     const status = await updater.getStatus();
@@ -256,7 +256,7 @@ function updateMenu() {
       ? { label: `Update Available (v${latestUpdateStatus.latestVersion})…`, click: () => { void triggerMenuUpdateCheck().catch(showError); } }
       : { label: 'Check for Updates…', click: () => { void triggerMenuUpdateCheck().catch(showError); } };
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { label: 'Onboarder', submenu: [{ label: 'About Onboarder', click: () => action('about-onboarder') }, appUpdateItem, { type: 'separator' }, { label: 'System…', accelerator: 'Cmd+,', click: () => action('settings') }, { type: 'separator' }, { role: 'services' }, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { role: 'quit' }] },
+    { label: 'Onboarder', submenu: [{ label: 'About Onboarder', click: () => action('about-onboarder') }, appUpdateItem, { type: 'separator' }, { label: 'Settings…', accelerator: 'Cmd+,', click: () => action('settings') }, { type: 'separator' }, { role: 'services' }, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { role: 'quit' }] },
     { label: 'File', submenu: [{ label: 'Open Project…', accelerator: 'Cmd+O', click: () => chooseProject(focused()).catch(showError) }, { label: 'Project Home', accelerator: 'Cmd+Shift+N', click: () => createWindow().catch(showError) }, { role: 'recentDocuments', submenu: [{ role: 'clearRecentDocuments' }] }, { label: 'Reveal Project in Finder', click: () => { const r = focused(); if (r?.root) shell.showItemInFolder(r.root); } }, { type: 'separator' }, { role: 'close' }] },
     { role: 'editMenu' },
     { label: 'View', submenu: [{ label: 'Search', accelerator: 'Cmd+K', click: () => action('search') }, { label: 'Toggle Terminal', accelerator: 'Ctrl+`', click: () => action('terminal') }, { type: 'separator' }, { id: 'reload-workspace', label: 'Reload Workspace', accelerator: 'Cmd+R', click: () => reloadWorkspace().catch(showError) }, { role: 'togglefullscreen' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, ...(!app.isPackaged ? [{ role: 'toggleDevTools' }] : [])] },

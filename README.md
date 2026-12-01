@@ -10,7 +10,7 @@
   <p>
     <a href="https://onboarder.amit.codes/">Website &amp; Docs</a> ·
     <a href="https://onboarder.amit.codes/docs/macos/">Onboarder for Mac</a> ·
-    <a href="https://github.com/Amitpandey88/onboarder/tree/v2.0.0">Release v2.0.0</a> ·
+    <a href="https://github.com/Amitpandey88/onboarder/releases/tag/v2.1.0">Release v2.1.0</a> ·
     <a href="https://github.com/Amitpandey88/onboarder/releases/tag/macos-v0.1.7">Mac v0.1.7</a> ·
     <a href="CHANGELOG.md">Changelog</a>
   </p>
@@ -31,14 +31,14 @@
 **Drop a path. Get a map.**
 Onboarder is a local-first codebase visualizer, review workbench, and architecture explorer with **zero core runtime dependencies**. It reads a repository the way a senior engineer does — tracing entry points, import graphs, architectural layers, Change Stacks, dead exports, dependency drift, and Git hotspots across a terminal app, offline explorer, web UI, standalone MCP server, and native Apple Silicon Mac app.
 
-Core analysis runs on your machine with no account and no telemetry. Optional AI features connect through Hermes or your API key. Choose a provider and fetch its model list in System → AI Connection. For GitHub browsing, Telegram setup, and feature briefs, see the [2.0 release notes](docs/RELEASE_2.0.0.md).
+Core analysis runs on your machine with no account and no telemetry. Optional AI features connect through Hermes or your API key. Choose a provider and fetch its model list in Settings → AI connection. For GitHub browsing, Telegram setup, and feature briefs, see the [2.0 release notes](docs/RELEASE_2.0.0.md).
 
 <div align="center">
-  <a href="https://github.com/Amitpandey88/onboarder/blob/main/showcase/onboarder-showcase.mp4">
-    <img src="https://raw.githubusercontent.com/Amitpandey88/onboarder/main/showcase/onboarder-showcase.gif" alt="Animated Onboarder showcase preview" width="840">
+  <a href="https://onboarder.amit.codes/#film">
+    <img src="https://raw.githubusercontent.com/Amitpandey88/onboarder/v2.1.0/showcase/onboarder-2.1.0-preview.gif" alt="Animated preview of the Onboarder 2.1.0 workspace and Settings" width="840">
   </a>
   <br>
-  <sub>12-second animated preview · <a href="https://github.com/Amitpandey88/onboarder/blob/main/showcase/onboarder-showcase.mp4">Watch full 40s 1080p film</a> · <a href="https://github.com/Amitpandey88/onboarder/tree/main/showcase">Storyboard &amp; assets</a></sub>
+  <sub><a href="https://onboarder.amit.codes/#film">Watch the 24-second walkthrough</a> · <a href="https://github.com/Amitpandey88/onboarder/blob/v2.1.0/website/site/assets/onboarder-2.1.0-walkthrough.mp4">Video on GitHub</a></sub>
 </div>
 
 ---
@@ -49,7 +49,7 @@ Core analysis runs on your machine with no account and no telemetry. Optional AI
 |---|---|---|---|
 | **Terminal Chat** | `onboarder` | Interactive analysis, `/open`, `/review`, `/deep`, Hermes workflows | `/update` & background check |
 | **Offline Explorer** | `onboarder explore .` | Script-free interactive browsing, maps, blast radius | `update` command |
-| **Web Workspace** | `onboarder start` | Interactive maps, Change Stack, Review, Fixes, Triage, Monaco | **Updates** drawer + landing banner |
+| **Web Workspace** | `onboarder start` | Interactive maps, Change Stack, Review, Fixes, Triage, Monaco | **Settings → Updates** and a release prompt |
 | **macOS App (Preview)** | [Download `.dmg` / `.zip`](https://github.com/Amitpandey88/onboarder/releases/tag/macos-v0.1.7) | Multi-window projects, embedded PTY/Chat terminals, Keychain | GitHub Releases (`macos-v*`), SHA-256 & `codesign` swap |
 | **MCP Server** | `onboarder mcp` | Exposing 18 local tools & Change Stack projections to AI IDEs | Managed via `onboarder update` |
 | **VS Code Extension** | `integrations/vscode/` | Editor-side PR triage & repository checks | Uses installed `onboarder` CLI |
@@ -78,10 +78,10 @@ onboarder update
 ```
 
 <details>
-<summary>Run Onboarder 2.0.0 from GitHub</summary>
+<summary>Run Onboarder 2.1.0 from GitHub</summary>
 
 ```bash
-git clone --branch v2.0.0 https://github.com/Amitpandey88/onboarder.git
+git clone --branch v2.1.0 https://github.com/Amitpandey88/onboarder.git
 cd onboarder
 npm ci --ignore-scripts
 npm run build
@@ -92,19 +92,18 @@ Compiled artifacts live in `cli/`, `server/`, `shared/`, and `public/js/`; canon
 
 </details>
 
-### What’s new in 2.0.0
+### What’s new in 2.1.0
 
-- **My GitHub repositories.** Open the picker on Project Home or run `onboarder github browse`. Filter repositories by name or description and sign in through GitHub CLI if prompted.
-- **Your own Telegram bot.** In **System → Telegram**, add a BotFather token and pair your private chat. Browse repositories, read docs, get explanations, and view dependency graphs as images. GitHub account access is opt-in.
-- **AI Connection.** Continue with Hermes or choose an API-key provider. Fetch models and select one. Custom OpenAI-compatible endpoints accept a URL and key and support manual model entry.
-- **Build and review handoffs.** Create a brief for a file or declaration in Explore, or export a review prompt with Change Stack context tied to the selected comparison.
+- Choose a **vertical** sidebar or a scrollable **horizontal** navigation row in **Settings → Sidebar layout**.
+- Use the house icon beside the Onboarder name to return to **Project Home**. Open **About Onboarder** from the information icon to see the installed version.
+- Open **Updates** and **Web server settings** from **Settings**. When a new release is available, the update prompt shows first. Choosing **Later** or pressing Escape leaves a dot on Settings until you view the update.
 
-Use the tagged checkout above for 2.0.0. The global npm command installs the version currently marked `latest`. See the [release notes](docs/RELEASE_2.0.0.md) and [setup guide](docs/PROJECT_COMPANION.md).
+Use the tagged checkout above for 2.1.0. The global npm command follows the registry’s `latest` tag. See the [2.1.0 release notes](docs/RELEASE_2.1.0.md) and [setup guide](docs/PROJECT_COMPANION.md).
 
 
 ### Apple Silicon Mac app
 
-For the 2.0.0 workspace, [build the Mac app from the tagged source](integrations/macos/README.md). Download the prebuilt 0.1.7 preview with core 1.5.0 from [macos-v0.1.7](https://github.com/Amitpandey88/onboarder/releases/tag/macos-v0.1.7) (Apple Silicon, macOS 14+, bundles isolated Node `24.20.0`, `npm`, `onboarder`, and shell/chat PTY terminals).
+For the 2.1.0 workspace, [build the Mac app from the tagged source](integrations/macos/README.md). Download the prebuilt 0.1.7 preview with core 1.5.0 from [macos-v0.1.7](https://github.com/Amitpandey88/onboarder/releases/tag/macos-v0.1.7) (Apple Silicon, macOS 14+, bundles isolated Node `24.20.0`, `npm`, `onboarder`, and shell/chat PTY terminals).
 
 > [!NOTE]
 > The macOS preview is ad-hoc signed and not notarized; Gatekeeper may warn on first launch when opened outside a signed Developer ID flow. Starting in `macos-v0.1.7`, the app includes in-app release checking, `SHA256SUMS` + code-signature verification, and atomic `.app` updates (with verified `.dmg` download fallback when running from source or under App Translocation).
@@ -116,8 +115,8 @@ For the 2.0.0 workspace, [build the Mac app from the tagged source](integrations
 The CLI and web workspace check for releases on npm. The Mac preview checks GitHub for separate `macos-v*` builds.
 
 - **CLI (`onboarder update`)**: `onboarder update`, `onboarder update check`, and `onboarder update install` check npm with a 12-hour cache, verify Node engine compatibility, explain install methods (`npm-global`, `npm-local`, `npx`, `source`), ask confirmation in TTY, and run pinned `npm install -g codebase-onboarder@<ver> --ignore-scripts`. Also surfaced in `status`, `doctor`, `start`, `/update`, and explorer `update`.
-- **Web UI & Server API**: New topbar status indicator (`#updateBtn`), dismissible Project Home banner, live **Updates** drawer with SSE streaming install logs, release notes, auto-check toggle (`config.updateCheck`), and **Restart & reload**. Endpoints (`GET /api/update`, `POST /api/update/install`, `POST /api/update/restart`) enforce same-origin checks and self-hosted owner authentication.
-- **macOS Desktop App**: Checks `macos-v*` tags on GitHub Releases, surfaces status in the topbar, Project Home banner, **System** dialog, and **Onboarder → Check for Updates…**, verifies downloads against `SHA256SUMS`, validates `Info.plist` + `/usr/bin/codesign --verify --deep --strict` + signing continuity, swaps `Onboarder.app` atomically with rollback, and cleanly restarts on user confirmation. Set `ONBOARDER_NO_UPDATE_CHECK=1` to disable automatic background checks everywhere.
+- **Web UI & Server API** show a prompt for a new version and keep release notes, install logs, automatic-check preferences, and restart controls in **Settings → Updates**.
+- **macOS Desktop App** checks `macos-v*` releases through **Settings → Updates** and **Onboarder → Check for Updates…**. Downloads are checked against `SHA256SUMS` and verified with `codesign` before in-place installation. Set `ONBOARDER_NO_UPDATE_CHECK=1` to pause automatic checks.
 
 See [Release 1.5.0 notes](docs/RELEASE_1.5.0.md) · [Release 1.4.0](docs/RELEASE_1.4.0.md) · [Change Stack guide](docs/CHANGE_STACK.md) · [Full Changelog](CHANGELOG.md).
 
@@ -125,19 +124,24 @@ See [Release 1.5.0 notes](docs/RELEASE_1.5.0.md) · [Release 1.4.0](docs/RELEASE
 
 ## 🖼️ Product Previews
 
-**Web Landing — load a local folder, a Git URL, or an in-browser directory.**
+**Project Home** opens local folders, Git URLs, and the GitHub account picker.
 
-![Onboarder web UI with repository loading options](https://raw.githubusercontent.com/Amitpandey88/onboarder/main/docs/images/web-landing.jpg)
+![Onboarder 2.1.0 Project Home](https://raw.githubusercontent.com/Amitpandey88/onboarder/v2.1.0/website/site/assets/web-landing-2.1.0-light.jpg)
 
-**Explore — trace entry points, dependencies, layers, health, and risk hotspots.**
+**Explore** maps the demo repository and its source tree.
 
-![Onboarder Explore view showing source architecture](https://raw.githubusercontent.com/Amitpandey88/onboarder/main/docs/images/web-explore.jpg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Amitpandey88/onboarder/v2.1.0/website/site/assets/web-explore-2.1.0-dark.jpg">
+  <img alt="Onboarder 2.1.0 architecture explorer with vertical workspace navigation" src="https://raw.githubusercontent.com/Amitpandey88/onboarder/v2.1.0/website/site/assets/web-explore-2.1.0-light.jpg">
+</picture>
 
-**Terminal Chat — message blocks, command search (`Ctrl-P`), file explorer (`Ctrl-O`), and pinned composer.**
+**Settings** includes appearance, updates, sidebar layout, and Web server settings.
 
-![Onboarder 1.0.4 terminal chat interface](https://raw.githubusercontent.com/Amitpandey88/onboarder/main/docs/images/terminal-chat-1.0.4.png)
+![Onboarder 2.1.0 Settings with horizontal navigation](https://raw.githubusercontent.com/Amitpandey88/onboarder/v2.1.0/website/site/assets/web-settings-2.1.0-dark.jpg)
 
-<sub>Web captures show the published 1.0.5 interface; the terminal capture shows a 1.0.4 session with a controlled sample reply (`Layout preview`). AI configuration is optional for repository analysis.</sub>
+**Terminal Chat** can explore the same repository offline.
+
+![Onboarder 2.1.0 offline terminal chat and repository map](https://raw.githubusercontent.com/Amitpandey88/onboarder/v2.1.0/website/site/assets/terminal-chat-2.1.0.png)
 
 ---
 

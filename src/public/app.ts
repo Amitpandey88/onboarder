@@ -86,7 +86,7 @@ const $ = (id) => document.getElementById(id);
 const dom: Partial<AppElements> = {};
 [
   'landing', 'landingError', 'landingStatus', 'cancelScanBtn', 'scanProgress', 'pathForm', 'pathInput', 'gitForm', 'gitInput',
-  'pickBtn', 'demoBtn', 'explorer', 'viewTabs', 'repoChip', 'newRepoBtn', 'settingsBtn',
+  'pickBtn', 'demoBtn', 'explorer', 'viewTabs', 'repoChip', 'projectHomeBtn', 'settingsBtn',
   'treeFilter', 'fileTree', 'crumbs', 'copyMermaidBtn', 'svgBtn', 'fitBtn',
   'canvas', 'canvasContent', 'canvasEmpty', 'stageFoot', 'aiDrawBtn', 'docView', 'aboutView', 'codeView',
   'mmToggleBtn', 'mmCollapseBtn', 'threadControls', 'threadLockBtn', 'threadStatus', 'stageFilters', 'modeSwitch', 'nodeFilter', 'testsToggle', 'depthSelect',
@@ -99,7 +99,7 @@ const dom: Partial<AppElements> = {};
   'insightsView', 'diffView', 'reviewView', 'triageView', 'changeStackView', 'workflowsView', 'sbomView', 'searchTriggerBtn', 'inspSecurityTools', 'analysisView',
   'mcpBtn', 'mcpBtnLabel', 'mcpDot', 'mcpDrawer', 'mcpScrim', 'mcpClose', 'mcpPanelDot', 'mcpPanelState',
   'mcpStart', 'mcpStop', 'mcpStatus', 'mcpConfig', 'mcpCommandInput', 'mcpCopy', 'mcpTabJson', 'mcpTabToml',
-  'mcpConfigBlock', 'mcpToolsHint', 'serverBtn', 'updateBtn',
+  'mcpConfigBlock', 'mcpToolsHint', 'settingsServerBtn', 'serverDrawer',
   'mcpToolSearch', 'mcpCatalog', 'mcpCapabilities',
   'readableZoomBtn',
 ].forEach((id) => (dom[id] = $(id)));
@@ -291,7 +291,7 @@ function enterExplorer(payload, opts) {
   dom.explorer.hidden = false;
   dom.viewTabs.hidden = false;
   dom.repoChip.hidden = false;
-  dom.newRepoBtn.hidden = false;
+  dom.projectHomeBtn.hidden = false;
   dom.searchTriggerBtn.hidden = false;
   dom.repoChip.innerHTML =
     `<span class="repo-name">${escapeHtml(state.scan.name)}</span>` +
@@ -349,8 +349,10 @@ function buildPatterns(scan, facts, manifest) {
   };
 }
 
-dom.newRepoBtn.addEventListener('click', () => {
-  if (desktopHost()) { void desktopHost().home(); return; }
+dom.projectHomeBtn.addEventListener('click', () => {
+  if (!state.scan) return;
+  const host = desktopHost();
+  if (host) { void host.home().catch(error => toast(error.message)); return; }
   workspaceShell.unloaded();
   fileNavigation.close();
   stopTriage();
@@ -377,7 +379,7 @@ dom.newRepoBtn.addEventListener('click', () => {
   dom.tourbar.hidden = true;
   dom.viewTabs.hidden = true;
   dom.repoChip.hidden = true;
-  dom.newRepoBtn.hidden = true;
+  dom.projectHomeBtn.hidden = true;
   dom.brandNote.textContent = 'a map for any codebase';
   dom.landing.hidden = false;
   landingIdle();
@@ -478,6 +480,7 @@ function setView(view) {
   }
 
   for (const tab of dom.viewTabs.querySelectorAll<HTMLElement>('.view-tab')) tab.setAttribute('aria-current', tab.classList.contains('is-active') ? 'page' : 'false');
+  workspaceShell.revealActiveTab();
   renderCanvas();
 
   if (view === 'tour') showTourStop();
@@ -1347,15 +1350,13 @@ const serverDrawer = createServerDrawer({
 });
 document.addEventListener('workspace-close-drawers', () => { closeSettings(); if (!dom.mcpDrawer.hidden) closeMcp(); serverDrawer.close(); updateDrawer.close(); });
 
-function openServer() {
+dom.settingsServerBtn.addEventListener('click', () => {
+  (document.getElementById('uiSettingsDialog') as HTMLDialogElement).close();
   closeSettings();
   if (!dom.mcpDrawer.hidden) closeMcp();
   updateDrawer.close();
-  serverDrawer.open();
-}
-
-dom.serverBtn.addEventListener('click', () => (serverDrawer.isOpen() ? serverDrawer.close() : openServer()));
-dom.updateBtn.addEventListener('click', () => (updateDrawer.isOpen() ? updateDrawer.close() : void updateDrawer.open({ refresh: false })));
+  void serverDrawer.open();
+});
 
 // ------------------------------------------------------------------- mcp --
 
@@ -1684,9 +1685,10 @@ document.addEventListener('keydown', (event) => {
     }
     return;
   }
-  if (!dom.settingsDrawer.hidden) {
+  const settingsPanel = !dom.settingsDrawer.hidden ? dom.settingsDrawer : dom.serverDrawer;
+  if (!settingsPanel.hidden) {
     if (event.key === 'Tab') {
-      const focusable = [...dom.settingsDrawer.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href]')].filter(element => element.getClientRects().length > 0);
+      const focusable = [...settingsPanel.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href]')].filter(element => element.getClientRects().length > 0);
       const first = focusable[0], last = focusable.at(-1);
       if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
       if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }

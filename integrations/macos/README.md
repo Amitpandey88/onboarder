@@ -4,15 +4,19 @@ Onboarder.app brings the existing analyzer, diagrams, code editor, Intelligence,
 Review, approved fixes and PR Triage into a Mac workspace. The shared interface
 also serves the browser; the CLI remains independently usable.
 
-The tagged 2.0.0 source includes the GitHub repository picker, your own Telegram
+The tagged 2.1.0 source includes the GitHub repository picker, your own Telegram
 bot setup, and provider and model selection in AI Connection. The published
 `macos-v0.1.7` download bundles core 1.5.0. Both target macOS 14 or later on
 Apple Silicon. [Download the 0.1.7 development preview](https://github.com/Amitpandey88/onboarder/releases/tag/macos-v0.1.7)
 
-## Build the 2.0.0 workspace
+![Offline Onboarder Chat in the 2.1.0 Mac source build](https://raw.githubusercontent.com/Amitpandey88/onboarder/v2.1.0/website/site/assets/terminal-chat-2.1.0.png)
+
+[Watch the shared workspace walkthrough](https://onboarder.amit.codes/#film).
+
+## Build the 2.1.0 workspace
 
 Install Node 24 and Apple Command Line Tools. Run these commands from the
-root of a checkout for `v2.0.0`.
+root of a checkout for `v2.1.0`.
 
 ```sh
 npm ci --ignore-scripts
@@ -56,16 +60,16 @@ Keep signing credentials out of source, logs and documentation.
 ## Working with projects
 
 - **Browse my GitHub repositories** on Project Home lists repositories with descriptions. The sign-in flow uses GitHub CLI.
-- **System → Telegram** connects a BotFather token to a private Telegram chat via a pairing code. The gateway runs while the Mac app is open.
-- **System → AI Connection** offers Hermes or an API key. Choose a provider, fetch models and select one, or use an OpenAI-compatible custom endpoint.
+- **Settings → Telegram** connects a BotFather token to a private Telegram chat via a pairing code. The gateway runs while the Mac app is open.
+- **Settings → AI Connection** offers Hermes or an API key. Choose a provider, fetch models and select one, or use an OpenAI-compatible custom endpoint.
 
 - Open folders through the native chooser, typed paths, drag-and-drop, Open Recent
   or `open -a Onboarder /path/to/project`. Each folder has a separate window and
   private backend. Opening the same canonical folder focuses its existing window.
 - **About project** is at the top of Explore and retains the loaded repository's
-  statistics, stack, history and scan details. **About Onboarder** at the bottom
-  opens app information, the official website, npm package, GitHub repository,
-  CLI install command and credits. It is also available from Project Home and
+  statistics, stack, history and scan details. **About Onboarder** in the toolbar
+  shows the installed version and opens app information, the official website, npm package, GitHub repository,
+  CLI install command and credits. It is also available on Project Home and from
   the native application menu, including before a project is loaded.
 - Project Home supports folder drop, native opening, typed paths and cloning.
   Choose **Keep on my Mac** for a persistent checkout in a new destination, or
@@ -75,8 +79,8 @@ Keep signing credentials out of source, logs and documentation.
   Temporary cleanup requires an application ownership receipt; unknown folders
   and user-owned checkouts are never swept. Browser URL scans remain temporary.
 - Buttons use a solid rounded hover/focus treatment. Glass styling and its UI
-  setting have been removed. System contains icon-labelled Light/Dark/System appearance choices, AI connection,
-  motion and clone-storage choices.
+  setting have been removed. Settings contains appearance, motion, sidebar layout,
+  AI connection, Telegram, and clone-storage choices.
   System Reduce Motion continues to take priority.
 - Files and Details toggle their panels in every view, including Intelligence,
   Review and Triage. On narrow screens they use drawers with Escape/Close controls.
@@ -100,7 +104,7 @@ Keep signing credentials out of source, logs and documentation.
   Keychain-backed; unavailable Keychain storage never falls back to plaintext.
   Browser keys remain in memory. Browser local storage is not automatically
   imported into the desktop app.
-- **In-app Updates** check GitHub Releases for `macos-v*` builds via **Onboarder → Check for Updates…**, **System**, Project Home, and the **Updates** drawer. Downloads are validated by HTTPS host allowlist, `SHA256SUMS`, `Info.plist`, and `/usr/bin/codesign --verify --deep --strict` before atomic bundle replacement (or `.dmg` fallback when unpackaged/translocated).
+- **In-app Updates** check GitHub Releases for `macos-v*` builds via **Settings → Updates** and **Onboarder → Check for Updates…**. Downloads are validated by HTTPS host allowlist, `SHA256SUMS`, `Info.plist`, and `/usr/bin/codesign --verify --deep --strict` before atomic bundle replacement (or `.dmg` fallback when unpackaged/translocated).
 - The private desktop backend does not reconfigure an existing daemon, network
   listener, tunnel, login item or self-hosted deployment. Use the standalone CLI
   or browser server settings for those operations.

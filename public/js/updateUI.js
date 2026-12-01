@@ -1,10 +1,11 @@
-// The Updates drawer, topbar badge, and landing notification banner.
+// The Updates drawer, update prompt, and Settings notification.
 //
 // Like `serverSettings.js`, all DOM lookups stay inside `createUpdateDrawer`
 // so this module stays importable and unit-testable from Node without a browser.
 import { installMethodLabel } from '../../shared/update.js';
 import { desktopHost } from './desktopHost.js';
 import { fetchUpdateStatus, restartOnboarderServer, streamSelfUpdate, updateServerSettings, waitForServerHealth, } from './api.js';
+const UPDATE_RECEIPT = 'onboarder.updateNotice';
 function $(id) {
     return document.getElementById(id);
 }
@@ -203,7 +204,8 @@ export function createUpdateDrawer(options) {
     const host = desktopHost();
     const dom = {};
     [
-        'updateBtn', 'updateDot', 'updateBtnLabel',
+        'appearanceHeaderBtn', 'settingsUpdateDot', 'settingsUpdatesDetail', 'aboutOnboarderVersion',
+        'updatePopup', 'updatePopupTitle', 'updatePopupText', 'updatePopupDetails', 'updatePopupLater',
         'updateDrawer', 'updateScrim', 'updateClose', 'updateDrawerNote',
         'updateBadge', 'updateCheckedAt', 'updateCurrentVer', 'updateLatestVer',
         'updateMethod', 'updateMethodLabel', 'updateNodeInfo', 'updateRuntimeLabel',
@@ -213,8 +215,6 @@ export function createUpdateDrawer(options) {
         'updateConsoleWrap', 'updateConsole', 'updateConsoleVerdict',
         'updateLinks', 'updateReleaseLink', 'updateNpmLink',
         'updateNotesWrap', 'updateNotesBody', 'updateAutoCheck', 'updatePrivacyNote',
-        'landingUpdateBanner', 'landingUpdateTitle', 'landingUpdateText',
-        'landingUpdateAction', 'landingUpdateDetails', 'landingUpdateDismiss',
     ].forEach((id) => (dom[id] = $(id)));
     let current = null;
     let desktopStatus = null;
@@ -225,11 +225,74 @@ export function createUpdateDrawer(options) {
     let restarting = false;
     let updatedVersion = null;
     let canRestartNow = false;
-    let dismissedVersion = null;
-    try {
-        dismissedVersion = sessionStorage.getItem('onboarder.dismissedUpdate');
+    let receipt = null;
+    if (!host) {
+        try {
+            const saved = JSON.parse(localStorage.getItem(UPDATE_RECEIPT) || 'null');
+            if (typeof saved?.version === 'string' && ['later', 'viewed'].includes(saved.action))
+                receipt = saved;
+        }
+        catch { /* Storage can be disabled. */ }
     }
-    catch { /* sessionStorage may be unavailable */ }
+    let availableVersion = null;
+    function receiptFor(version) {
+        if (desktopStatus?.viewedVersion === version)
+            return 'viewed';
+        if (receipt?.version === version)
+            return receipt.action;
+        if (desktopStatus?.dismissedVersion === version)
+            return 'later';
+        return null;
+    }
+    function rememberUpdate(action) {
+        if (!availableVersion || receiptFor(availableVersion) === action)
+            return;
+        receipt = { version: availableVersion, action };
+        if (host) {
+            void host.update('dismiss', { version: availableVersion, viewed: action === 'viewed' }).catch(() => { });
+        }
+        else {
+            try {
+                localStorage.setItem(UPDATE_RECEIPT, JSON.stringify(receipt));
+            }
+            catch { /* Storage can be disabled. */ }
+        }
+    }
+    function presentUpdate() {
+        const action = availableVersion ? receiptFor(availableVersion) : null;
+        const postponed = action === 'later';
+        const settingsLabel = postponed ? 'Settings, update available' : 'Settings';
+        dom.settingsUpdateDot.hidden = !postponed;
+        dom.appearanceHeaderBtn.setAttribute('aria-label', settingsLabel);
+        dom.appearanceHeaderBtn.dataset.tooltip = settingsLabel;
+        if (!availableVersion || action || !dom.updateDrawer.hidden) {
+            if (dom.updatePopup.open)
+                dom.updatePopup.close();
+            return;
+        }
+        if (dom.updatePopup.open || document.body.dataset.ready !== 'true')
+            return;
+        if (document.querySelector('dialog[open], .drawer:not([hidden]), #projectLoading:not([hidden])'))
+            return;
+        dom.updatePopup.showModal();
+    }
+    function showUpdateStatus(view, version) {
+        availableVersion = version;
+        dom.settingsUpdatesDetail.textContent = view.buttonTitle;
+        if (version) {
+            dom.updatePopupTitle.textContent = view.bannerTitle;
+            dom.updatePopupText.textContent = view.bannerText;
+            if (!dom.updateDrawer.hidden)
+                rememberUpdate('viewed');
+        }
+        presentUpdate();
+    }
+    const visibilityObserver = new window.MutationObserver(presentUpdate);
+    visibilityObserver.observe(document.body, { attributeFilter: ['data-ready'] });
+    document.querySelectorAll('.drawer, #projectLoading').forEach(element => {
+        visibilityObserver.observe(element, { attributeFilter: ['hidden'] });
+    });
+    document.addEventListener('close', presentUpdate, true);
     if (host) {
         dom.updateDrawerNote.textContent = 'Check GitHub Releases for new Onboarder for Mac versions, verify checksums and code signatures, and install updates in place.';
         dom.updateMethodLabel.textContent = 'Distribution';
@@ -251,34 +314,14 @@ export function createUpdateDrawer(options) {
         const view = summarizeDesktopUpdateView(desktopStatus, {
             busy: busy || restarting,
             progress: desktopProgress,
-            dismissedVersion,
         });
-        dom.updateDot.className = view.dotClass;
-        dom.updateBtnLabel.textContent = view.buttonLabel;
-        dom.updateBtn.title = view.buttonTitle;
-        dom.updateBtn.classList.toggle('is-available', Boolean(desktopStatus?.updateAvailable || desktopStatus?.updateReadyToRestart));
         dom.updateBadge.textContent = view.badgeText;
         dom.updateBadge.className = `update-status-pill is-${view.badgeTone}`;
-        dom.landingUpdateBanner.hidden = !view.bannerVisible;
-        if (view.bannerVisible && desktopStatus) {
-            dom.landingUpdateTitle.textContent = view.bannerTitle;
-            dom.landingUpdateText.textContent = view.bannerText;
-            if (desktopStatus.updateReadyToRestart) {
-                dom.landingUpdateAction.hidden = false;
-                dom.landingUpdateAction.disabled = restarting;
-                dom.landingUpdateAction.textContent = 'Restart Onboarder';
-                dom.landingUpdateDismiss.hidden = true;
-            }
-            else {
-                dom.landingUpdateDismiss.hidden = false;
-                const actionable = Boolean(desktopStatus.canAutoUpdate || desktopStatus.canDownloadInstaller);
-                dom.landingUpdateAction.hidden = !actionable;
-                dom.landingUpdateAction.disabled = busy;
-                dom.landingUpdateAction.textContent = desktopStatus.canAutoUpdate
-                    ? `Update to v${desktopStatus.latestVersion}`
-                    : `Download v${desktopStatus.latestVersion}`;
-            }
+        if (desktopStatus?.currentVersion) {
+            dom.aboutOnboarderVersion.textContent = `Version ${desktopStatus.currentVersion} · Core ${desktopStatus.coreVersion}`;
         }
+        showUpdateStatus(view, !busy && !restarting && desktopStatus?.updateAvailable && !desktopStatus.updateReadyToRestart
+            ? desktopStatus.latestVersion : null);
         if (desktopProgress && busy) {
             dom.updateProgress.hidden = false;
             if (typeof desktopProgress.percent === 'number') {
@@ -358,21 +401,12 @@ export function createUpdateDrawer(options) {
         }
     }
     function renderWeb() {
-        const view = summarizeUpdateView(current, { dismissedVersion, busy: busy || restarting, updatedVersion });
-        dom.updateDot.className = view.dotClass;
-        dom.updateBtnLabel.textContent = view.buttonLabel;
-        dom.updateBtn.title = view.buttonTitle;
-        dom.updateBtn.classList.toggle('is-available', Boolean(current?.updateAvailable || updatedVersion));
+        const view = summarizeUpdateView(current, { busy: busy || restarting, updatedVersion });
         dom.updateBadge.textContent = view.badgeText;
         dom.updateBadge.className = `update-status-pill is-${view.badgeTone}`;
-        dom.landingUpdateBanner.hidden = !view.bannerVisible;
-        if (view.bannerVisible && current?.latestVersion) {
-            dom.landingUpdateTitle.textContent = view.bannerTitle;
-            dom.landingUpdateText.textContent = view.bannerText;
-            dom.landingUpdateAction.hidden = !current.canAutoUpdate;
-            dom.landingUpdateAction.disabled = busy;
-            dom.landingUpdateAction.textContent = `Update to v${current.latestVersion}`;
-        }
+        if (current?.currentVersion)
+            dom.aboutOnboarderVersion.textContent = `Version ${current.currentVersion}`;
+        showUpdateStatus(view, !busy && !restarting && !updatedVersion && current?.updateAvailable ? current.latestVersion : null);
         if (!current)
             return;
         dom.updateCurrentVer.textContent = `v${current.currentVersion}`;
@@ -444,8 +478,6 @@ export function createUpdateDrawer(options) {
         host.subscribe((event) => {
             if (event.type === 'update-status' && event.status) {
                 desktopStatus = event.status;
-                if (desktopStatus.dismissedVersion)
-                    dismissedVersion = desktopStatus.dismissedVersion;
                 if (!['downloading', 'verifying', 'installing'].includes(desktopStatus.state)) {
                     busy = false;
                 }
@@ -502,19 +534,11 @@ export function createUpdateDrawer(options) {
             if (host) {
                 const status = await host.update(o.refresh ? 'check' : 'status', { force: Boolean(o.refresh) });
                 desktopStatus = status;
-                if (status.dismissedVersion)
-                    dismissedVersion = status.dismissedVersion;
-                if (status.updateAvailable && status.latestVersion && dismissedVersion && dismissedVersion !== status.latestVersion) {
-                    dismissedVersion = null;
-                }
                 render();
                 return status;
             }
             const status = await fetchUpdateStatus({ refresh: Boolean(o.refresh), notes: Boolean(o.refresh) });
             current = status;
-            if (status.updateAvailable && status.latestVersion && dismissedVersion && dismissedVersion !== status.latestVersion) {
-                dismissedVersion = null;
-            }
             render();
             return status;
         }
@@ -655,8 +679,8 @@ export function createUpdateDrawer(options) {
         onOpenOther();
         dom.updateDrawer.hidden = false;
         dom.updateScrim.hidden = false;
-        dom.updateClose.focus();
         render();
+        dom.updateClose.focus();
         if (host ? (!desktopStatus || (o.refresh && !desktopStatus.updateReadyToRestart && !busy)) : (!current || o.refresh)) {
             await check({ refresh: Boolean(o.refresh), silent: false });
         }
@@ -666,7 +690,7 @@ export function createUpdateDrawer(options) {
         dom.updateDrawer.hidden = true;
         dom.updateScrim.hidden = true;
         if (returnFocus)
-            dom.updateBtn.focus();
+            dom.appearanceHeaderBtn.focus();
     }
     function syncAutoCheckPreference(enabled) {
         if (current)
@@ -712,28 +736,15 @@ export function createUpdateDrawer(options) {
             setNotice(err instanceof Error ? err.message : String(err), 'err');
         }
     });
-    dom.landingUpdateDetails.addEventListener('click', () => { void open({ refresh: false }); });
-    dom.landingUpdateAction.addEventListener('click', async () => {
-        if (host && desktopStatus?.updateReadyToRestart) {
-            await restart();
-            return;
-        }
-        await open({ refresh: false });
-        if (host ? (desktopStatus?.updateAvailable && (desktopStatus.canAutoUpdate || desktopStatus.canDownloadInstaller)) : (current?.updateAvailable && current.canAutoUpdate)) {
-            await install();
-        }
-    });
-    dom.landingUpdateDismiss.addEventListener('click', () => {
-        dismissedVersion = (host ? desktopStatus?.latestVersion : current?.latestVersion) || null;
-        if (host && dismissedVersion) {
-            void host.update('dismiss', { version: dismissedVersion }).then(s => { desktopStatus = s; render(); }).catch(() => { });
-        }
-        try {
-            if (dismissedVersion)
-                sessionStorage.setItem('onboarder.dismissedUpdate', dismissedVersion);
-        }
-        catch { /* ignore */ }
-        render();
+    function postponeUpdate() {
+        rememberUpdate('later');
+        presentUpdate();
+    }
+    dom.updatePopupDetails.addEventListener('click', () => { void open({ refresh: false }); });
+    dom.updatePopupLater.addEventListener('click', postponeUpdate);
+    dom.updatePopup.addEventListener('cancel', event => {
+        event.preventDefault();
+        postponeUpdate();
     });
     return {
         open,

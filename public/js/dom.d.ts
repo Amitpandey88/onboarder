@@ -123,7 +123,7 @@ export interface AppElements {
     'mobileFilesClose': HTMLButtonElement;
     'mobilePanelScrim': HTMLButtonElement;
     'modeSwitch': HTMLElement;
-    'newRepoBtn': HTMLButtonElement;
+    'projectHomeBtn': HTMLButtonElement;
     'nodeFilter': HTMLInputElement;
     'pathForm': HTMLFormElement;
     'pathInput': HTMLInputElement;
@@ -146,7 +146,7 @@ export interface AppElements {
     'searchOverlay': HTMLElement;
     'searchResultList': HTMLElement;
     'searchTriggerBtn': HTMLButtonElement;
-    'serverBtn': HTMLButtonElement;
+    'settingsServerBtn': HTMLButtonElement;
     'serverClose': HTMLButtonElement;
     'serverDrawer': HTMLElement;
     'serverModeNote': HTMLElement;
@@ -198,8 +198,6 @@ export interface AppElements {
     'treeFilter': HTMLInputElement;
     'updateAutoCheck': HTMLInputElement;
     'updateBadge': HTMLElement;
-    'updateBtn': HTMLButtonElement;
-    'updateBtnLabel': HTMLElement;
     'updateCheckBtn': HTMLButtonElement;
     'updateCheckedAt': HTMLElement;
     'updateClose': HTMLButtonElement;
@@ -208,7 +206,6 @@ export interface AppElements {
     'updateConsoleWrap': HTMLElement;
     'updateCopyCmd': HTMLButtonElement;
     'updateCurrentVer': HTMLElement;
-    'updateDot': HTMLElement;
     'updateDrawer': HTMLElement;
     'updateDrawerNote': HTMLElement;
     'updateInstallBtn': HTMLButtonElement;
@@ -226,16 +223,19 @@ export interface AppElements {
     'updateNpmLink': HTMLAnchorElement;
     'updatePrivacyNote': HTMLElement;
     'updateProgress': HTMLProgressElement;
+    'updatePopup': HTMLDialogElement;
+    'updatePopupTitle': HTMLElement;
+    'updatePopupText': HTMLElement;
+    'updatePopupDetails': HTMLButtonElement;
+    'updatePopupLater': HTMLButtonElement;
+    'settingsUpdateDot': HTMLElement;
+    'settingsUpdatesDetail': HTMLElement;
+    'appearanceHeaderBtn': HTMLButtonElement;
+    'aboutOnboarderVersion': HTMLElement;
     'updateReleaseLink': HTMLAnchorElement;
     'updateRestartBtn': HTMLButtonElement;
     'updateRuntimeLabel': HTMLElement;
     'updateScrim': HTMLElement;
-    'landingUpdateAction': HTMLButtonElement;
-    'landingUpdateBanner': HTMLElement;
-    'landingUpdateDetails': HTMLButtonElement;
-    'landingUpdateDismiss': HTMLButtonElement;
-    'landingUpdateText': HTMLElement;
-    'landingUpdateTitle': HTMLElement;
     'viewTabs': HTMLElement;
     'workflowsView': HTMLElement;
 }

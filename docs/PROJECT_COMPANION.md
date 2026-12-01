@@ -46,7 +46,7 @@ The picker reads your system’s github.com HTTPS Git credential. To connect an 
 
 ## Connect your own Telegram bot
 
-Open **System → Telegram → Set up bot** in the macOS app or the web UI on the machine running Onboarder. Create a bot with [@BotFather](https://t.me/BotFather), paste its token, and choose **Save and connect**. Add aliases for the local checkouts or public GitHub repositories you want to browse. To include the machine’s connected GitHub account and its private repositories, enable **Allow browsing repositories from this machine’s connected GitHub account**.
+Open **Settings → Telegram → Set up bot** in the macOS app or the web UI on the machine running Onboarder. Create a bot with [@BotFather](https://t.me/BotFather), paste its token, and choose **Save and connect**. Add aliases for the local checkouts or public GitHub repositories you want to browse. To include the machine’s connected GitHub account and its private repositories, enable **Allow browsing repositories from this machine’s connected GitHub account**.
 
 Choose **Get pairing code**, open the bot, and send the displayed `/pair` command in a private chat within five minutes. The paired owner can open **Saved projects** or **My GitHub repos**, then use buttons for repository overview, explanations, README and docs, file search, code excerpts, dependency graph images, health, tours, build prompts, recent commits, and working-tree review of saved local checkouts. Use `/docs path/to/file.md` to read a specific document and `/menu` to return to the repository chooser. Explanations use the static codebase analysis.
 

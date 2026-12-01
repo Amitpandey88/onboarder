@@ -1,3 +1,5 @@
+export type SidebarLayout = 'vertical' | 'horizontal';
+
 /** The browser has no native privileges. Only the packaged preload supplies this API. */
 export interface DesktopUpdateStatus {
   platform: 'macos-app';
@@ -27,6 +29,7 @@ export interface DesktopUpdateStatus {
   releaseNotes: string | null;
   publishedAt: string | null;
   dismissedVersion: string | null;
+  viewedVersion?: string | null;
   downloadedInstallerPath: string | null;
   error?: string;
 }
@@ -42,7 +45,7 @@ export interface DesktopUpdateProgress {
 export interface DesktopHost {
   initial(): Promise<{ root: string | null; temporary: boolean; version: string; appearance: AppearanceState; cloneStorage: 'permanent' | 'temporary'; recents: { path: string; name: string; openedAt: number }[] }>;
   home(): Promise<void>;
-  preferences(patch?: { motion?: 'system' | 'reduced'; cloneStorage?: 'permanent' | 'temporary' }): Promise<{ appearance: AppearanceState; cloneStorage: 'permanent' | 'temporary' }>;
+  preferences(patch?: { motion?: 'system' | 'reduced'; cloneStorage?: 'permanent' | 'temporary'; sidebarLayout?: SidebarLayout }): Promise<{ appearance: AppearanceState; cloneStorage: 'permanent' | 'temporary' }>;
   openProject(path?: string): Promise<void>;
   openDemo(): Promise<void>;
   cloneProject(url: string, options?: { storage: 'permanent' | 'temporary' }): Promise<void>;
@@ -51,10 +54,10 @@ export interface DesktopHost {
   reveal(): Promise<void>;
   credential(action: 'get' | 'set' | 'delete', endpoint: string, secret?: string): Promise<string | null>;
   terminal(action: 'create' | 'write' | 'resize' | 'close', input: { id?: string; kind?: 'chat' | 'shell'; data?: string; cols?: number; rows?: number }): Promise<{ id?: string }>;
-  update(action: 'status' | 'check' | 'install' | 'restart' | 'dismiss' | 'set-auto-check' | 'open-release', input?: { force?: boolean; mode?: 'auto' | 'dmg'; version?: string; autoCheck?: boolean }): Promise<DesktopUpdateStatus>;
+  update(action: 'status' | 'check' | 'install' | 'restart' | 'dismiss' | 'set-auto-check' | 'open-release', input?: { force?: boolean; mode?: 'auto' | 'dmg'; version?: string; viewed?: boolean; autoCheck?: boolean }): Promise<DesktopUpdateStatus>;
   subscribe(listener: (event: { type: string; [key: string]: any }) => void): () => void;
   dropped(files: File[]): Promise<void>;
 }
-export interface AppearanceState { reducedMotion: boolean; motion: 'system' | 'reduced' }
+export interface AppearanceState { reducedMotion: boolean; motion: 'system' | 'reduced'; sidebarLayout: SidebarLayout }
 declare global { interface Window { onboarderDesktop?: DesktopHost } }
 export function desktopHost(): DesktopHost | null { return typeof window === 'undefined' ? null : (window.onboarderDesktop || null); }

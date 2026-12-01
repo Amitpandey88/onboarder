@@ -6,8 +6,7 @@ import type { AppElements } from '/js/dom.js';
 //
 // The module owns its own DOM and its own round-trips. What it borrows from
 // app.js is the drawer choreography — one scrim at a time, Escape to close —
-// which is why it returns open/close/isOpen instead of wiring the topbar
-// button itself.
+// which is why it returns open/close/isOpen to the workspace.
 
 import { fetchServerSettings, updateServerSettings, rotateServerAccessKey, logoutRemoteSession } from '/js/api.js';
 
@@ -31,7 +30,7 @@ export function createServerDrawer(options: Record<string, any> = {}) {
   const onSaved = typeof options.onSaved === 'function' ? options.onSaved : (..._args: unknown[]) => {};
   const dom: Partial<AppElements> = {};
   [
-    'serverDrawer', 'serverScrim', 'serverClose', 'serverModeNote', 'srvMode', 'srvHost', 'srvPort',
+    'appearanceHeaderBtn', 'serverDrawer', 'serverScrim', 'serverClose', 'serverModeNote', 'srvMode', 'srvHost', 'srvPort',
     'srvDomain', 'srvDomainField', 'srvHttps', 'srvHttpsField', 'srvHttpsStatus', 'srvAutoOpen', 'srvKeySection', 'srvKeyMasked', 'srvRotate', 'srvLogout',
     'srvFreshKeyRow', 'srvFreshKey', 'srvCopyKey', 'srvKeyHint', 'srvName', 'srvEmail',
     'srvTunnelCloudflare', 'srvTunnelCloudflareStatus', 'srvTunnelTailscale', 'srvTunnelTailscaleStatus',
@@ -98,6 +97,7 @@ export function createServerDrawer(options: Record<string, any> = {}) {
     dom.serverDrawer.hidden = false;
     dom.serverScrim.hidden = false;
     dom.srvFreshKeyRow.hidden = true;
+    dom.serverClose.focus();
     status('Reading the server…');
     try {
       render(await fetchServerSettings());
@@ -108,8 +108,11 @@ export function createServerDrawer(options: Record<string, any> = {}) {
   }
 
   function close() {
+    const active = dom.serverDrawer.ownerDocument.activeElement;
+    const returnFocus = !dom.serverDrawer.hidden && dom.serverDrawer.contains(active);
     dom.serverDrawer.hidden = true;
     dom.serverScrim.hidden = true;
+    if (returnFocus) dom.appearanceHeaderBtn.focus();
   }
 
 

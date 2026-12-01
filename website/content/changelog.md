@@ -1,3 +1,46 @@
+Released December 1, 2026. Onboarder 2.1.0 adds flexible workspace navigation and brings update and web server controls together under Settings.
+
+[GitHub release](https://github.com/Amitpandey88/onboarder/releases/tag/v2.1.0) · [2.1.0 source](https://github.com/Amitpandey88/onboarder/tree/v2.1.0) · [Installation guide](/docs/installation/) · [Watch the walkthrough](/#film)
+
+## New in 2.1.0
+
+### Pick a sidebar layout
+
+Open **Settings → Sidebar layout** and choose **Vertical** on the left or **Horizontal** across the top. On narrow layouts, use the arrow controls or scroll over the horizontal row to see all views.
+
+![Onboarder 2.1.0 with navigation across the top](/assets/web-horizontal-2.1.0-dark.jpg)
+
+### Find Project Home and About in the toolbar
+
+The house icon beside the Onboarder name returns to **Project Home**. The information icon opens **About Onboarder** with the installed version and product links.
+
+![Onboarder 2.1.0 installed version in the About dialog](/assets/web-about-2.1.0-dark.jpg)
+
+### Manage updates and the web server in Settings
+
+Open **Settings → Updates** to check for releases and manage installation. Onboarder shows a prompt when a new version is available. Use **Later** or Escape to leave a notification dot on Settings. Opening the update details clears the dot for that release.
+
+In the web workspace, **Settings → Web server settings** controls its network binding, HTTPS, access, and tunnels.
+
+![Onboarder 2.1.0 Settings showing Updates, Sidebar layout, and Web server settings](/assets/web-settings-2.1.0-dark.jpg)
+
+## Run 2.1.0
+
+```sh
+git clone --branch v2.1.0 https://github.com/Amitpandey88/onboarder.git
+cd onboarder
+npm ci --ignore-scripts
+npm run build
+node bin/onboarder.js --version
+node bin/onboarder.js start
+```
+
+The npm install command follows the registry’s `latest` tag. The separately distributed Mac preview is versioned independently. The 0.1.7 download bundles core 1.5.0. Build the Mac workspace from the 2.1.0 source to use the new navigation and Settings.
+
+## Previous release
+
+### 2.0.0 (November 30, 2026)
+
 Released November 30, 2026. Onboarder 2.0.0 adds a searchable GitHub repository picker, private Telegram access, and API-key setup with a live model list.
 
 [GitHub release](https://github.com/Amitpandey88/onboarder/releases/tag/v2.0.0) · [2.0.0 source](https://github.com/Amitpandey88/onboarder/tree/v2.0.0) · [Installation guide](/docs/installation/)
