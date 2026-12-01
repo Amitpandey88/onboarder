@@ -1,5 +1,18 @@
 # Onboarder showcase film
 
+## 2.1.0 workspace walkthrough
+
+[![Onboarder 2.1.0 walkthrough poster](https://raw.githubusercontent.com/Amitpandey88/onboarder/v2.1.0/website/site/assets/onboarder-2.1.0-poster.jpg)](https://onboarder.amit.codes/#film)
+
+The new 24-second 1080p walkthrough uses real 2.1.0 captures from the same
+sample Markdown notebook. Its on-screen captions follow Project Home, Explore,
+Graph, horizontal navigation, Settings, and About Onboarder. The film is silent.
+
+- [Walkthrough MP4](../website/site/assets/onboarder-2.1.0-walkthrough.mp4)
+- [Animated README preview](onboarder-2.1.0-preview.gif)
+
+## 1.0.2 film archive
+
 A 40-second, 1920 × 1080, 30 fps motion graphic for Onboarder 1.0.2.
 The finished MP4 uses H.264 video, stereo AAC audio, and a fast-start header.
 

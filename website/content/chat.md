@@ -69,9 +69,9 @@ Chat checkouts are saved under `~/.config/onboarder/agent/repositories` and rema
 
 ## Current terminal design
 
-![Onboarder 1.0.4 terminal layout with distinct message blocks and a status bar](/assets/terminal-chat-1.0.4.png)
+![Onboarder 2.1.0 offline terminal chat with the Atlas Notes repository map](/assets/terminal-chat-2.1.0.png)
 
-Captured from a real terminal with a controlled sample response and a clearly labeled **Layout preview** model. Offline file navigation does not require an AI provider.
+Captured in the 2.1.0 Mac source build with the Atlas Notes demo repository. The navigation command runs offline and needs no AI provider.
 
 ## Full command reference
 

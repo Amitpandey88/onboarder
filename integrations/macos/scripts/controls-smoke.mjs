@@ -80,7 +80,7 @@ try {
     await page.locator('#terminalPanel:not([hidden])').waitFor({ timeout: 3000 }); report.keyboardShortcut = true;
   }
   assert.equal(await page.locator('.glass-control, #liquidGlassSetting').count(), 0);
-  const homePromise = app.waitForEvent('window'); await page.locator('#newRepoBtn').click(); const home = await homePromise;
+  const homePromise = app.waitForEvent('window'); await page.locator('#projectHomeBtn').click(); const home = await homePromise;
   await home.waitForFunction(() => document.body.dataset.ready === 'true'); const demoPromise = app.waitForEvent('window'); await home.locator('#demoBtn').click(); const demo = await demoPromise;
   demo.on('pageerror', error => report.errors.push(error.message));
   await demo.locator('#workspaceNav:not([hidden])').waitFor({ timeout: 60000 });

@@ -1,6 +1,6 @@
 Open **Graph** after loading a repository. The view shows import relationships and displays the number of files and connections currently visible.
 
-![Onboarder 1.0.5 graph workspace](/assets/web-graph-1.0.5-light.jpg)
+![Onboarder 2.1.0 graph workspace](/assets/web-graph-2.1.0-light.jpg)
 
 ## Stable and responsive
 

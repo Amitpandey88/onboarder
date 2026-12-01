@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.1.0 — 2026-12-01
+
+- Added vertical and horizontal workspace navigation preferences for the browser and Mac source build. Narrow horizontal layouts support wheel and arrow scrolling.
+- Moved Project Home and About Onboarder into the toolbar. About shows the installed version.
+- Consolidated Updates and web server controls under Settings. Postponing an available update leaves a notification dot until its details are viewed.
+- Refreshed the public site, release documentation, and product walkthrough. Updated portfolio and contact links to amit.codes.
+
+See the [2.1.0 release notes](docs/RELEASE_2.1.0.md).
+
 ## 2.0.0 — 2026-11-30
 
 - Browse and search GitHub repositories with descriptions in the workspace, macOS source build and terminal. Connect a GitHub account from the picker.

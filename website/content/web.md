@@ -4,7 +4,7 @@
 onboarder start
 ```
 
-Open http://localhost:4310 and load a repository. The workspace combines the file sidebar, a central canvas or report, and an inspector for selected items. **New project** switches sources. **System** contains AI connection and icon-labeled Light, Dark and System appearance. **MCP** configures integration. The grouped sidebar keeps Explore, Analyze and Changes views reachable without horizontal navigation. **Files** and **Details** collapse or reopen their panels in every view; narrow screens use drawers.
+Open http://localhost:4310 and load a repository. The workspace combines the file sidebar, a central canvas or report, and an inspector for selected items. The house icon beside the wordmark returns to **Project Home**. **Settings** contains AI connection, appearance, Updates, and Web server settings. Under **Sidebar layout**, choose a vertical sidebar or a horizontal row. Use the row’s arrows or scroll over it to reach more views. **MCP** configures integration. **Files** and **Details** collapse or reopen their panels in every view; narrow screens use drawers.
 
 ## Explore without losing your place
 
@@ -56,9 +56,9 @@ Rescan after structural edits. A cached dependency map and a branch-range compar
 
 ## Product preview
 
-![Onboarder web explorer with a file sidebar, architecture map, and inspector](/assets/web-explore-1.0.5-light.jpg)
+![Onboarder web explorer with a file sidebar, architecture map, and inspector](/assets/web-explore-2.1.0-light.jpg)
 
-This screenshot shows Onboarder inspecting the imports and dependents of its own scan-options module in the Files view. It follows your selected website theme. The dark preview shows the updated interface with improved diagram contrast.
+This screenshot shows Onboarder 2.1.0 exploring the folder tree of the Atlas Notes demo repository. The image follows the selected website theme.
 
 ## Repository intelligence
 
@@ -70,4 +70,4 @@ The Graph tab uses stable placement and bounded rendering. Search covers every s
 
 ## Project and application information
 
-**About project** is the first Explore item. **About Onboarder** at the bottom opens product information, website, npm and GitHub links. Hover or keyboard-focus compact controls for readable full labels. The [Mac preview](/docs/macos/) shares this interface and adds native project windows and shell/chat terminals; browser interactive terminals remain in the standalone CLI.
+**About project** is the first Explore item. The toolbar information icon opens **About Onboarder** with the installed version, website, npm and GitHub links. Hover or keyboard-focus compact controls for readable full labels. The [Mac preview](/docs/macos/) shares this interface and adds native project windows and shell/chat terminals; browser interactive terminals remain in the standalone CLI.

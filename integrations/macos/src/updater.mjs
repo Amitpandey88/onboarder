@@ -554,6 +554,7 @@ export class DesktopUpdater {
       releaseNotes: release?.releaseNotes || null,
       publishedAt: release?.publishedAt || null,
       dismissedVersion: typeof record.dismissedVersion === 'string' ? record.dismissedVersion : null,
+      viewedVersion: typeof record.viewedVersion === 'string' ? record.viewedVersion : null,
       downloadedInstallerPath: this.downloadedInstallerPath,
       error: this.lastError || (typeof record.lastError === 'string' ? record.lastError : undefined),
     };
@@ -643,9 +644,9 @@ export class DesktopUpdater {
     return this._emitStatus(true);
   }
 
-  async dismissVersion(version) {
+  async dismissVersion(version, viewed = false) {
     if (typeof version !== 'string' || !version.trim()) throw new Error('Version is required.');
-    await this._updateRecord(prev => ({ ...prev, dismissedVersion: version.trim() }));
+    await this._updateRecord(prev => ({ ...prev, [viewed ? 'viewedVersion' : 'dismissedVersion']: version.trim() }));
     return this._emitStatus(true);
   }
 

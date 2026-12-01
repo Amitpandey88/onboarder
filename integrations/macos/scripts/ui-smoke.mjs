@@ -50,6 +50,7 @@ try {
   await page.keyboard.press('Escape');
   report.about = await checkAboutPages(page);
   report.systemSettings = await checkSystemSettings(page);
+  assert.equal(await page.locator('#settingsServerRow').isVisible(), false);
   await fs.mkdir(path.join(root, 'dist/qa'), { recursive: true });
   await page.screenshot({ path: path.join(root, `dist/qa/system-${report.version}.png`) });
   assert.equal(await page.locator('#liquidGlassSetting').count(), 0);
@@ -61,9 +62,9 @@ try {
   await page.locator('#defaultCloneSetting').selectOption('temporary');
   await page.waitForFunction(async () => (await window.onboarderDesktop.preferences()).cloneStorage === 'temporary');
   await page.locator('#uiSettingsClose').click(); report.preferencesAndReducedMotion = true;
-  const homePromise = app.waitForEvent('window'); await page.locator('#newRepoBtn').click(); const home = await homePromise;
+  const homePromise = app.waitForEvent('window'); await page.locator('#projectHomeBtn').click(); const home = await homePromise;
   await home.locator('#homeDropzone').waitFor();
-  await home.locator('#landingAboutBtn').click(); await home.locator('#aboutOnboarderDialog[open]').waitFor();
+  await home.locator('#aboutOnboarderBtn').click(); await home.locator('#aboutOnboarderDialog[open]').waitFor();
   await home.locator('#aboutOnboarderClose').click(); report.appAboutWithoutProject = true;
   await home.waitForFunction(() => document.querySelector('#cloneStorage input[value=temporary]').checked);
   await fs.mkdir(path.join(root, 'dist/qa'), { recursive: true });

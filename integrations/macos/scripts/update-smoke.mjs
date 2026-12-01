@@ -68,30 +68,39 @@ try {
   page.on('pageerror', error => report.pageErrors.push(error.message));
   await page.locator('#homeDropzone').waitFor({ timeout: 30000 });
 
-  // Wait for startup check + broadcast to populate topbar, menu, and landing banner.
-  await page.waitForFunction(() => document.getElementById('updateBtnLabel')?.textContent === 'Update · v9.9.9', { timeout: 15000 });
-  await page.locator('#landingUpdateBanner:not([hidden])').waitFor();
-  assert.match(await page.locator('#landingUpdateTitle').textContent(), /9\.9\.9/);
-  report.bannerAndTopbar = true;
+  await page.locator('#updatePopup[open]').waitFor({ timeout: 15000 });
+  assert.match(await page.locator('#updatePopupTitle').textContent(), /9\.9\.9/);
+  assert.equal(await page.locator('#settingsUpdateDot').isVisible(), false);
+  await page.locator('#updatePopupLater').click();
+  await page.locator('#settingsUpdateDot').waitFor();
+  await page.waitForFunction(async () => (await window.onboarderDesktop.update('status')).dismissedVersion === '9.9.9');
+  report.updatePromptAndNotification = true;
 
-  // Verify native macOS App Menu reflects update availability and opens the drawer.
+  await page.locator('#aboutOnboarderBtn').click();
+  await page.locator('#aboutOnboarderDialog[open]').waitFor();
+  assert.ok((await page.locator('#aboutOnboarderVersion').textContent()).startsWith(`Version ${pkg.version} · Core `));
+  await page.locator('#aboutOnboarderClose').click();
+  report.aboutVersion = true;
+
   const menuLabel = await app.evaluate(({ Menu }) => Menu.getApplicationMenu().items[0].submenu.items[1].label);
   assert.equal(menuLabel, 'Update Available (v9.9.9)…');
+  assert.ok(await app.evaluate(({ Menu }) =>
+    Menu.getApplicationMenu().items[0].submenu.items.some(item => item.label === 'Settings…')));
   await app.evaluate(({ Menu }) => { Menu.getApplicationMenu().items[0].submenu.items[1].click(); });
   await page.locator('#updateDrawer:not([hidden])').waitFor();
+  assert.equal(await page.locator('#settingsUpdateDot').isVisible(), false);
+  await page.waitForFunction(async () => (await window.onboarderDesktop.update('status')).viewedVersion === '9.9.9');
   assert.equal(await page.locator('#updateCurrentVer').textContent(), `Mac v${pkg.version}`);
   assert.equal(await page.locator('#updateLatestVer').textContent(), 'v9.9.9');
   assert.match(await page.locator('#updateNotesBody').textContent(), /Live Electron update integration check/);
   report.nativeMenuAndDrawer = true;
 
-  // Close drawer, verify System dialog exposes Updates entry and opens the drawer.
   await page.locator('#updateClose').click();
-  await page.locator('#updateDrawer[hidden]').waitFor({ state: 'attached' });
   await page.locator('#appearanceHeaderBtn').click();
   await page.locator('#uiSettingsDialog[open]').waitFor();
-  await page.locator('#systemUpdatesBtn:visible').click();
+  await page.locator('#settingsUpdatesBtn').click();
   await page.locator('#updateDrawer:not([hidden])').waitFor();
-  report.systemDialogEntry = true;
+  report.settingsEntry = true;
 
   // Toggle automatic check preference via IPC.
   await page.locator('#updateAutoCheck').uncheck();

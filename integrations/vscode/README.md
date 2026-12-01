@@ -4,10 +4,12 @@ Use the command palette to inspect a repository, retrieve evidence for a selecti
 review changes, open onboarding journeys, or open the web workspace. Analysis runs
 through your local CLI. No AI provider is invoked by these editor commands.
 
-Use the 2.0.0 CLI from the tagged Onboarder checkout. Build the VSIX with
+Use the 2.1.0 CLI from the tagged Onboarder checkout. Build the VSIX with
 `npm run editor:package` from the repository root, then run **Extensions: Install from VSIX** in VS Code. For a source build,
 set onboarder.cliPath to its absolute bin/onboarder.js path. On Windows this
 setting is required. The CLI must include the intelligence commands.
+
+[Preview the 2.1.0 web workspace](https://onboarder.amit.codes/#film), which the extension can open from the command palette.
 
 The extension requires a trusted workspace. It uses argument arrays, a cancellable
 process, a 60-second timeout, and a script-disabled results panel. Repository files

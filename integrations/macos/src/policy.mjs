@@ -65,6 +65,7 @@ export function updateInput(action, input) {
   if (action === 'dismiss') {
     text(input.version, 128);
     if (!input.version.trim()) throw new Error('Invalid update version.');
+    if ('viewed' in input && typeof input.viewed !== 'boolean') throw new Error('Invalid update notification action.');
   }
   if (action === 'set-auto-check' && typeof input.autoCheck !== 'boolean') {
     throw new Error('Invalid auto-check preference.');
