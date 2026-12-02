@@ -8,16 +8,16 @@ import { DesktopStore } from '../src/store.mjs';
 test('credentials are encrypted, optional, removable, and never stored in plaintext', async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'onboarder-vault-'));
   let available = true;
-  const crypto = { isAsyncEncryptionAvailable: async () => available, encryptStringAsync: async value => Buffer.from(value.split('').reverse().join('')), decryptStringAsync: async bytes => bytes.toString().split('').reverse().join('') };
+  const crypto = { isAsyncEncryptionAvailable: async () => available, encryptStringAsync: async value => Buffer.from(value.split('').reverse().join('')), decryptStringAsync: async bytes => ({ result: bytes.toString().split('').reverse().join(''), shouldReEncrypt: false }) };
   try {
     const store = new DesktopStore(dir, crypto); const endpoint = 'https://provider.example/v1';
     assert.equal(await store.credential('get', endpoint), null);
     await store.credential('set', endpoint, 'private-test-value');
     assert.equal(await store.credential('get', endpoint), 'private-test-value');
     const bytes = await fs.readFile(path.join(dir, 'credentials.json'), 'utf8'); assert.ok(!bytes.includes('private-test-value')); assert.ok(!bytes.includes(endpoint));
-    assert.equal((await fs.stat(path.join(dir, 'credentials.json'))).mode & 0o777, 0o600);
+    if (process.platform !== 'win32') assert.equal((await fs.stat(path.join(dir, 'credentials.json'))).mode & 0o777, 0o600);
     available = false;
-    await assert.rejects(store.credential('set', endpoint, 'another-secret'), /Keychain/);
+    await assert.rejects(store.credential('set', endpoint, 'another-secret'), /Encrypted credential storage/);
     assert.equal(await fs.readFile(path.join(dir, 'credentials.json'), 'utf8'), bytes);
     await store.credential('delete', endpoint); assert.equal(await store.credential('get', endpoint), null);
   } finally { await fs.rm(dir, { recursive: true, force: true }); }

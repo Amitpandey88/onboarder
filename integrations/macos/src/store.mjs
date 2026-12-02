@@ -27,7 +27,8 @@ export class DesktopStore {
       const stored = (await this.read('credentials'))[id];
       if (!stored) return null;
       if (!await this.encryption.isAsyncEncryptionAvailable()) throw new Error('Unlock your operating system credential store to use the saved key.');
-      return this.encryption.decryptStringAsync(Buffer.from(stored, 'base64'));
+      const { result } = await this.encryption.decryptStringAsync(Buffer.from(stored, 'base64'));
+      return result;
     }
     if (action === 'delete') { await this.update('credentials', value => { delete value[id]; return value; }); return null; }
     if (action !== 'set') throw new Error('Unknown credential action.');
