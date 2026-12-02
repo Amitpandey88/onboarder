@@ -83,11 +83,23 @@ try {
   await page.locator('#terminalToggle').click();
   await page.getByRole('tab', { name: 'PowerShell', exact: true }).waitFor();
   const pane = page.locator('#terminalSurface [role=tabpanel]:visible');
-  await page.waitForFunction(() => (window.__shotTermOut || '').replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '').trim().length > 2);
+  await page.waitForFunction(() => {
+    const clean = (window.__shotTermOut || '')
+      .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, '')
+      .replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '')
+      .replace(/\r/g, '')
+      .trimEnd();
+    return clean.endsWith('>');
+  }, null, { timeout: 30000 });
+  await pane.locator('.xterm-screen').click();
   await pane.locator('.xterm-helper-textarea').focus();
-  await page.keyboard.insertText("Write-Output ('ONBOARDER_WIN_' + (20 + 2))");
+  await page.keyboard.insertText("Get-ChildItem -Name; Write-Output ('READY_' + (100020 + 73))");
   await page.keyboard.press('Enter');
-  await page.waitForFunction(() => /\bONBOARDER_WIN_22\b/.test(window.__shotTermOut || ''), null, { timeout: 20000 });
+  await page.waitForFunction(
+    () => (window.__shotTermOut || '').replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '').includes('READY_100093'),
+    null,
+    { timeout: 30000 }
+  );
   await page.waitForTimeout(300);
   await capturePng(devtools, path.join(shotsDir, '02-terminal-powershell.png'));
   await page.locator('#terminalToggle').click();
