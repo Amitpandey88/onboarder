@@ -105,8 +105,8 @@ const manifest = `<?xml version="1.0" encoding="utf-8"?>
       Id="OnboarderCli"
       Executable="runtime\\resources\\workspace\\desktop-bin\\onboarder.exe"
       EntryPoint="Windows.FullTrustApplication"
-      uap10:Subsystem="console"
-      uap10:SupportsMultipleInstances="true">
+      desktop4:Subsystem="console"
+      desktop4:SupportsMultipleInstances="true">
       <uap:VisualElements
         AppListEntry="none"
         DisplayName="Onboarder CLI"

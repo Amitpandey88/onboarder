@@ -314,6 +314,7 @@ export function mountTerminal(host: DesktopHost, getRoot: () => string) {
           const pathPart = match[1];
           const lineNo = Number(match[2]);
           const offset = full.indexOf(pathPart);
+          const linkText = full.slice(offset);
           const startCol = match.index + offset + 1;
           const endCol = startCol + linkText.length - 1;
           if (links.some(existing => startCol <= existing.range.end.x && endCol >= existing.range.start.x)) continue;
