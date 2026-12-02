@@ -108,7 +108,6 @@ const manifest = `<?xml version="1.0" encoding="utf-8"?>
       desktop4:Subsystem="console"
       desktop4:SupportsMultipleInstances="true">
       <uap:VisualElements
-        AppListEntry="none"
         DisplayName="Onboarder CLI"
         Description="Onboarder command-line interface"
         BackgroundColor="transparent"
