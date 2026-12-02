@@ -35,6 +35,7 @@ jobs:
           persist-credentials: false
 
       - name: Validate required secrets and inputs
+        id: prep
         shell: pwsh
         env:
           MODE: ${{ inputs.mode }}
@@ -48,11 +49,13 @@ jobs:
           if ($env:PROJECT_URL -and $env:PROJECT_URL -notmatch '^https://[A-Za-z0-9._~:/?#\[\]@!$&''()*+,;=%-]+$') {
             throw 'project_url must be a valid https:// URL.'
           }
-          if ($env:MODE -eq 'snapshot-only') { exit 0 }
-          $hasTailscale = (-not [string]::IsNullOrWhiteSpace($env:TS_AUTH)) -or (
-            (-not [string]::IsNullOrWhiteSpace($env:TS_CLIENT_ID)) -and (-not [string]::IsNullOrWhiteSpace($env:TS_SECRET))
-          )
-          if (-not $hasTailscale) {
+          if ($env:MODE -eq 'snapshot-only') {
+            "ts_method=none" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            exit 0
+          }
+          $hasAuthKey = -not [string]::IsNullOrWhiteSpace($env:TS_AUTH)
+          $hasOAuth = (-not [string]::IsNullOrWhiteSpace($env:TS_CLIENT_ID)) -and (-not [string]::IsNullOrWhiteSpace($env:TS_SECRET))
+          if (-not ($hasAuthKey -or $hasOAuth)) {
             throw 'Add TAILSCALE_AUTHKEY (or TS_OAUTH_CLIENT_ID + TS_OAUTH_SECRET) in Repository Settings -> Secrets -> Actions.'
           }
           if ($env:MODE -eq 'rdp-and-web' -and ([string]::IsNullOrWhiteSpace($env:RDP_PW) -or $env:RDP_PW.Length -lt 12)) {
@@ -61,6 +64,8 @@ jobs:
           if ($env:MODE -eq 'web-only' -and [string]::IsNullOrWhiteSpace($env:WEB_KEY) -and [string]::IsNullOrWhiteSpace($env:RDP_PW)) {
             throw 'Add WEB_ACCESS_KEY (or RDP_PASSWORD) in Repository Settings -> Secrets -> Actions for web-only access.'
           }
+          $tsMethod = if ($hasAuthKey) { 'authkey' } else { 'oauth' }
+          "ts_method=$tsMethod" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -132,14 +137,14 @@ jobs:
           retention-days: 14
 
       - name: Connect private Tailscale node (auth key)
-        if: inputs.mode != 'snapshot-only' && secrets.TAILSCALE_AUTHKEY != ''
+        if: inputs.mode != 'snapshot-only' && steps.prep.outputs.ts_method == 'authkey'
         uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
         with:
           authkey: ${{ secrets.TAILSCALE_AUTHKEY }}
           hostname: onboarder-win-${{ github.run_id }}
 
       - name: Connect private Tailscale node (OAuth)
-        if: inputs.mode != 'snapshot-only' && secrets.TAILSCALE_AUTHKEY == ''
+        if: inputs.mode != 'snapshot-only' && steps.prep.outputs.ts_method == 'oauth'
         uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
         with:
           oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
