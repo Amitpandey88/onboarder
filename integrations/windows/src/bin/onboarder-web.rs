@@ -71,7 +71,7 @@ fn own_process_tree() -> io::Result<File> {
         if SetInformationJobObject(
             job,
             JobObjectExtendedLimitInformation,
-            (&limits as *const _).cast(),
+            (&raw const limits).cast(),
             mem::size_of_val(&limits) as u32,
         ) == 0
             || AssignProcessToJobObject(job, GetCurrentProcess()) == 0

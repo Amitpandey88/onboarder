@@ -32,16 +32,12 @@ pub fn is_valid_wsl_distro(name: &str) -> bool {
 
 pub fn decode_wsl_list_output(raw: &[u8]) -> Vec<String> {
     let text = if raw.starts_with(&[0xff, 0xfe]) {
-        let pairs: Vec<u16> = raw[2..]
-            .chunks_exact(2)
-            .map(|c| u16::from_le_bytes([c[0], c[1]]))
-            .collect();
+        let (chunks, _) = raw[2..].as_chunks::<2>();
+        let pairs: Vec<u16> = chunks.iter().map(|c| u16::from_le_bytes(*c)).collect();
         String::from_utf16_lossy(&pairs)
     } else if raw.len() >= 2 && raw.len().is_multiple_of(2) && raw[1] == 0 {
-        let pairs: Vec<u16> = raw
-            .chunks_exact(2)
-            .map(|c| u16::from_le_bytes([c[0], c[1]]))
-            .collect();
+        let (chunks, _) = raw.as_chunks::<2>();
+        let pairs: Vec<u16> = chunks.iter().map(|c| u16::from_le_bytes(*c)).collect();
         String::from_utf16_lossy(&pairs)
     } else {
         String::from_utf8_lossy(raw).into_owned()
