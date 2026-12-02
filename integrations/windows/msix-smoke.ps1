@@ -15,9 +15,10 @@ function Find-SdkTool([string]$Name) {
 }
 
 $signtool = Find-SdkTool 'signtool.exe'
+$store = (Get-Content (Join-Path $PSScriptRoot 'version.json') -Raw | ConvertFrom-Json).store
 $cert = New-SelfSignedCertificate `
   -Type Custom `
-  -Subject 'CN=Amit Pandey' `
+  -Subject $store.publisher `
   -KeyUsage DigitalSignature `
   -FriendlyName 'Onboarder CI Test MSIX' `
   -CertStoreLocation 'Cert:\CurrentUser\My' `
@@ -39,7 +40,7 @@ try {
   if ($LASTEXITCODE) { throw 'signtool failed on MSIX' }
 
   Add-AppxPackage -Path $testMsix -ForceApplicationShutdown
-  $installedPkg = Get-AppxPackage -Name 'AmitPandey.OnboarderPreview'
+  $installedPkg = Get-AppxPackage -Name $store.identityName
   if (-not $installedPkg) { throw 'MSIX package was not registered after Add-AppxPackage' }
 
   $aliasExe = Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps\onboarder.exe'
