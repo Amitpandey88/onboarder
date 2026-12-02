@@ -126,23 +126,30 @@ try {
 
   // Test Job Object process-tree cleanup when closing a terminal with a live child.
   await page.getByLabel('Shell profile').selectOption('powershell');
+  const prevBusy = await page.locator('#terminalSurface [role=tabpanel]:visible').getAttribute('id');
   await page.locator('#newShellTerminal').click();
-  await page.waitForTimeout(400);
+  await page.waitForFunction(old => {
+    const pane = document.querySelector('#terminalSurface [role=tabpanel]:not([hidden])');
+    return pane && pane.id !== old;
+  }, prevBusy);
   const busyPane = page.locator('#terminalSurface [role=tabpanel]:visible');
   const busyId = (await busyPane.getAttribute('id')).slice('terminal-'.length);
   await page.waitForFunction(id => (window.testTerminalOutput[id] || '').replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '').trim().length > 2, busyId);
   await busyPane.locator('.xterm-helper-textarea').focus();
   const markerPidFile = path.join(temp, 'child-pid.txt');
-  await page.keyboard.insertText(`$p = Start-Process powershell.exe -ArgumentList '-NoLogo -NoProfile -Command Start-Sleep 60' -PassThru -WindowStyle Hidden; Set-Content -Path '${markerPidFile}' -Value $p.Id; Write-Output ('CHILD_SPAWNED_' + $p.Id)`);
+  await page.keyboard.insertText(`$p = Start-Process powershell.exe -ArgumentList '-NoLogo -NoProfile -Command Start-Sleep 60' -PassThru -WindowStyle Hidden; Set-Content -Path '${markerPidFile}' -Value $p.Id; Write-Output ('PID_READY_' + ($p.Id * 1) + '_DONE')`);
   await page.keyboard.press('Enter');
-  await page.waitForFunction(id => window.testTerminalOutput[id]?.includes('CHILD_SPAWNED_'), busyId);
+  await page.waitForFunction(id => /PID_READY_\d+_DONE/.test(window.testTerminalOutput[id] || ''), busyId);
   const childPid = Number((await fs.readFile(markerPidFile, 'utf8')).trim());
   assert.ok(childPid > 0);
   await page.locator(`#terminal-tab-${busyId}`).locator('..').locator('button[aria-label^="Close "]').click();
   await page.waitForFunction(id => !document.getElementById('terminal-' + id), busyId);
-  await page.waitForTimeout(500);
+  const killDeadline = Date.now() + 4000;
   let alive = true;
-  try { process.kill(childPid, 0); } catch { alive = false; }
+  while (Date.now() < killDeadline) {
+    try { process.kill(childPid, 0); alive = true; } catch { alive = false; break; }
+    await page.waitForTimeout(150);
+  }
   assert.equal(alive, false, `Expected Job Object to terminate child PID ${childPid} on tab close`);
   console.log('Win32 Job Object terminated terminal child process tree on tab close.');
 
