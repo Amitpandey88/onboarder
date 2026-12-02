@@ -9,8 +9,8 @@ export class BackendClient {
   }
   async start() {
     this.token = randomBytes(32).toString('hex'); this.stopping = false;
-    const child = this.child = spawn(path.join(this.resources, 'node/bin/node'), [path.join(this.resources, 'backend/backend.mjs')], {
-      cwd: this.resources, env: this.env, detached: true, stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+    const child = this.child = spawn(path.join(this.resources, process.platform === 'win32' ? 'node/node.exe' : 'node/bin/node'), [path.join(this.resources, 'backend/backend.mjs')], {
+      cwd: this.resources, env: this.env, detached: process.platform !== 'win32', windowsHide: true, stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
     });
     await new Promise((resolve, reject) => {
       const timeout = setTimeout(() => { reject(new Error('The project service did not start.')); this.stop(); }, 20000);
@@ -43,6 +43,11 @@ export class BackendClient {
   stop() {
     this.stopping = true;
     const child = this.child; if (!child?.pid) return;
+    if (process.platform === 'win32') {
+      if (child.connected) child.disconnect();
+      const fallback = setTimeout(() => child.kill(), 2200);
+      fallback.unref(); child.once('exit', () => clearTimeout(fallback)); return;
+    }
     try { process.kill(-child.pid, 'SIGTERM'); } catch {}
     const timer = setTimeout(() => { try { process.kill(-child.pid, 'SIGKILL'); } catch {} }, 1800); timer.unref();
     child.once('exit', () => { clearTimeout(timer); /* PTYs have separate process groups and are cleaned by the backend. */ });

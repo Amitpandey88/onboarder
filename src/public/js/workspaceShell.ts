@@ -39,7 +39,7 @@ export function initWorkspaceShell(openProject: (path: string) => void) {
     closeNav();
     document.dispatchEvent(new CustomEvent('workspace-close-drawers'));
     (el('uiSettingsDialog') as HTMLDialogElement).close();
-    el('aboutOnboarderBuild').textContent = host ? 'Mac app preview' : 'Web workspace';
+    el('aboutOnboarderBuild').textContent = host ? (host.platform === 'win32' ? 'Windows app preview' : 'Mac app preview') : 'Web workspace';
     if (!about.open) about.showModal();
   });
   el('aboutOnboarderClose').addEventListener('click', () => about.close());
@@ -67,7 +67,7 @@ export function initWorkspaceShell(openProject: (path: string) => void) {
   }
   function setCloneStorage(value: 'permanent' | 'temporary') {
     cloneStorage = value;
-    if (host) el('gitInput').closest('section')!.querySelector('.load-card-note')!.textContent = value === 'temporary' ? 'An app-managed checkout, removed when its project window closes.' : 'Choose where to keep your checkout. It stays on your Mac.';
+    if (host) el('gitInput').closest('section')!.querySelector('.load-card-note')!.textContent = value === 'temporary' ? 'An app-managed checkout, removed when its project window closes.' : 'Choose where to keep your checkout. It stays on your computer.';
     (el('defaultCloneSetting') as HTMLSelectElement).value = value;
     for (const radio of el('cloneStorage').querySelectorAll<HTMLInputElement>('input')) radio.checked = radio.value === value;
   }
@@ -239,7 +239,7 @@ export function initWorkspaceShell(openProject: (path: string) => void) {
         el('terminalClose').onclick = () => { el('terminalPanel').hidden = true; document.body.dataset.terminal = 'false'; button.setAttribute('aria-expanded', 'false'); button.focus(); };
       }).finally(() => { button.disabled = false; button.removeAttribute('aria-busy'); });
     });
-    document.body.dataset.desktop = 'true'; el('nativeOpenBtn').hidden = false; el('pathInput').closest('section')!.querySelector('.load-card-note')!.textContent = 'Work directly in a folder on your Mac. Nothing is copied.';
+    document.body.dataset.desktop = 'true'; el('nativeOpenBtn').hidden = false; el('pathInput').closest('section')!.querySelector('.load-card-note')!.textContent = 'Work directly in a folder on your computer. Nothing is copied.';
     el('cloneStorage').hidden = false;
     el('nativeOpenBtn').addEventListener('click', () => { busy('Opening a project…', 'Choose a folder in the dialog.'); void host.openProject().catch(error).finally(idle); });
     document.addEventListener('dragover', event => { if (event.dataTransfer?.types.includes('Files')) { event.preventDefault(); el('homeDropzone').classList.add('is-dragging'); } });

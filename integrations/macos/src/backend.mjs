@@ -12,7 +12,9 @@ import { cloneRepository } from './clones.mjs';
 const terminals = new Map(), jobs = new Set(), cloneOperations = new Map();
 let server, mcp, telegram, stopping = false, sweep = () => {}, resources, projectRoot;
 const emit = event => { if (process.connected) process.send(event); };
-function killGroup(child, signal = 'SIGTERM') { try { process.kill(-child.pid, signal); } catch { try { child.kill(signal); } catch {} } }
+function killGroup(child, signal = 'SIGTERM') {
+  if (process.platform === 'win32') { try { child.kill(); } catch {} return; }
+  try { process.kill(-child.pid, signal); } catch { try { child.kill(signal); } catch {} } }
 async function shutdown() {
   if (stopping) return; stopping = true;
   const owned = [...terminals.values()].filter(entry => !entry.ended).map(entry => entry.pty).concat([...jobs]);
@@ -43,7 +45,7 @@ process.on('message', async message => {
         if (!validToken(req.headers['x-onboarder-desktop-token'], message.token)) { res.writeHead(403); res.end('Desktop session required.'); return; }
         if (req.method !== 'GET') { activeRequests++; emit({ type: 'activity', active: true }); let done = false; const finish = () => { if (!done) { done = true; activeRequests--; emit({ type: 'activity', active: activeRequests > 0 || jobs.size > 0 }); } }; res.once('close', finish); res.once('finish', finish); }
         // This private instance never changes daemon/network settings, receives webhooks, or runs npm self-updates.
-        if (/^\/api\/update(?:\/|$|\?)/.test(req.url)) { res.writeHead(403, { 'content-type': 'application/json' }); res.end(JSON.stringify({ error: 'Use the Onboarder Mac app Updates drawer or Onboarder -> Check for Updates... to update this desktop app.' })); return; }
+        if (/^\/api\/update(?:\/|$|\?)/.test(req.url)) { res.writeHead(403, { 'content-type': 'application/json' }); res.end(JSON.stringify({ error: 'Use the Onboarder desktop Updates drawer or Onboarder -> Check for Updates... to update this desktop app.' })); return; }
         if (/^\/api\/(?:settings|github\/webhook|auth\/login)/.test(req.url) && req.method !== 'GET') { res.writeHead(403, { 'content-type': 'application/json' }); res.end(JSON.stringify({ error: 'Manage the standalone web server from the CLI or browser, separately from this app.' })); return; }
         router(req, res);
       });
@@ -65,13 +67,10 @@ async function terminal(action, input) {
   if (action === 'create') {
     if (!projectRoot) throw new Error('Open a repository before starting a terminal.');
     if (terminals.size >= 8) throw new Error('Close a terminal before opening another (eight per project).');
-    const pty = createRequire(import.meta.url)('node-pty');
-    const node = path.join(resources, 'node/bin/node');
-    const shell = process.env.SHELL && path.isAbsolute(process.env.SHELL) ? process.env.SHELL : '/bin/zsh';
-    const command = input.kind === 'chat' ? node : shell;
-    const args = input.kind === 'chat' ? [path.join(resources, 'core/bin/onboarder.js'), 'chat', projectRoot] : ['-l'];
     const id = randomUUID();
-    const child = pty.spawn(command, args, { name: 'xterm-256color', cols: input.cols, rows: input.rows, cwd: projectRoot, env: { ...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor' } });
+    const child = process.platform === 'win32'
+      ? await (await import('./windows-terminal.mjs')).spawnWindowsTerminal(resources, projectRoot, input)
+      : spawnMacTerminal(resources, projectRoot, input);
     const entry = { pty: child, queued: '', scheduled: false, ready: false }; terminals.set(id, entry);
     // Batch output and cap each queue so a noisy child cannot exhaust the app.
     child.onData(data => {
@@ -89,3 +88,12 @@ async function terminal(action, input) {
   return {};
 }
 
+
+function spawnMacTerminal(resources, projectRoot, input) {
+  const pty = createRequire(import.meta.url)('node-pty');
+  const node = path.join(resources, 'node/bin/node');
+  const shell = process.env.SHELL && path.isAbsolute(process.env.SHELL) ? process.env.SHELL : '/bin/zsh';
+  const command = input.kind === 'chat' ? node : shell;
+  const args = input.kind === 'chat' ? [path.join(resources, 'core/bin/onboarder.js'), 'chat', projectRoot] : ['-l'];
+  return pty.spawn(command, args, { name: 'xterm-256color', cols: input.cols, rows: input.rows, cwd: projectRoot, env: { ...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor' } });
+}

@@ -133,6 +133,7 @@ export function summarizeDesktopUpdateView(
   status: DesktopUpdateStatus | null,
   options?: { busy?: boolean; progress?: DesktopUpdateProgress | null; dismissedVersion?: string | null },
 ): UpdateSummaryView {
+  const system = status?.platform === 'windows-app' ? 'Windows' : 'Mac';
   const opts = options || {};
   if (opts.busy) {
     const pct = opts.progress?.phase === 'downloading' && typeof opts.progress.percent === 'number'
@@ -142,7 +143,7 @@ export function summarizeDesktopUpdateView(
       badgeText: `Updating${pct}…`,
       badgeTone: 'available',
       buttonLabel: `Updating${pct}…`,
-      buttonTitle: opts.progress?.message || 'Downloading and verifying Onboarder for Mac update…',
+      buttonTitle: opts.progress?.message || 'Downloading and verifying desktop update…',
       dotClass: 'update-dot is-checking',
       bannerVisible: false,
       bannerTitle: '',
@@ -166,7 +167,7 @@ export function summarizeDesktopUpdateView(
       badgeText: 'Not checked',
       badgeTone: 'muted',
       buttonLabel: 'Updates',
-      buttonTitle: 'Check for Onboarder for Mac updates',
+      buttonTitle: 'Check for desktop updates',
       dotClass: 'update-dot',
       bannerVisible: false,
       bannerTitle: '',
@@ -180,10 +181,10 @@ export function summarizeDesktopUpdateView(
       badgeText: `v${status.latestVersion} available`,
       badgeTone: 'available',
       buttonLabel: `Update · v${status.latestVersion}`,
-      buttonTitle: `Onboarder for Mac v${status.latestVersion}${channelNote} is available (installed: v${status.currentVersion})`,
+      buttonTitle: `Onboarder for ${system} v${status.latestVersion}${channelNote} is available (installed: v${status.currentVersion})`,
       dotClass: 'update-dot is-available',
       bannerVisible: !dismissed,
-      bannerTitle: `Onboarder for Mac v${status.latestVersion}${channelNote} is available`,
+      bannerTitle: `Onboarder for ${system} v${status.latestVersion}${channelNote} is available`,
       bannerText: `Installed: v${status.currentVersion}${status.assetName ? ' · ' + status.assetName : ''}.`,
     };
   }
@@ -192,7 +193,7 @@ export function summarizeDesktopUpdateView(
       badgeText: 'Check failed',
       badgeTone: 'warn',
       buttonLabel: `v${status.currentVersion}`,
-      buttonTitle: `Onboarder for Mac v${status.currentVersion} (${status.error})`,
+      buttonTitle: `Onboarder for ${system} v${status.currentVersion} (${status.error})`,
       dotClass: 'update-dot is-error',
       bannerVisible: false,
       bannerTitle: '',
@@ -204,7 +205,7 @@ export function summarizeDesktopUpdateView(
       badgeText: 'Auto-check off',
       badgeTone: 'muted',
       buttonLabel: `v${status.currentVersion}`,
-      buttonTitle: `Onboarder for Mac v${status.currentVersion} — automatic checks are disabled`,
+      buttonTitle: `Onboarder for ${system} v${status.currentVersion} — automatic checks are disabled`,
       dotClass: 'update-dot',
       bannerVisible: false,
       bannerTitle: '',
@@ -214,8 +215,8 @@ export function summarizeDesktopUpdateView(
   return {
     badgeText: 'Up to date',
     badgeTone: 'ok',
-    buttonLabel: `Mac v${status.currentVersion}`,
-    buttonTitle: `Onboarder for Mac v${status.currentVersion} is up to date`,
+    buttonLabel: `${system} v${status.currentVersion}`,
+    buttonTitle: `Onboarder for ${system} v${status.currentVersion} is up to date`,
     dotClass: 'update-dot is-current',
     bannerVisible: false,
     bannerTitle: '',
@@ -322,10 +323,10 @@ export function createUpdateDrawer(options?: Record<string, any>) {
   document.addEventListener('close', presentUpdate, true);
 
   if (host) {
-    dom.updateDrawerNote.textContent = 'Check GitHub Releases for new Onboarder for Mac versions, verify checksums and code signatures, and install updates in place.';
+    dom.updateDrawerNote.textContent = host.platform === 'win32' ? 'Check GitHub Releases for Windows installers. Open the verified installer to update.' : 'Check GitHub Releases for new Onboarder for Mac versions, verify checksums and code signatures, and install updates in place.';
     dom.updateMethodLabel.textContent = 'Distribution';
     dom.updateRuntimeLabel.textContent = 'Platform';
-    dom.updatePrivacyNote.textContent = 'Only reads public release metadata from github.com. Downloads are SHA-256 and code-signature verified before installation.';
+    dom.updatePrivacyNote.textContent = host.platform === 'win32' ? 'Windows installers are checked against the published SHA-256 before saving.' : 'Only reads public release metadata from github.com. Downloads are SHA-256 and code-signature verified before installation.';
   }
 
   function setNotice(text: string, cls = '') {
@@ -368,7 +369,7 @@ export function createUpdateDrawer(options?: Record<string, any>) {
 
     if (!desktopStatus) return;
 
-    dom.updateCurrentVer.textContent = `Mac v${desktopStatus.currentVersion}`;
+    dom.updateCurrentVer.textContent = `${host?.platform === 'win32' ? 'Windows' : 'Mac'} v${desktopStatus.currentVersion}`;
     dom.updateLatestVer.textContent = desktopStatus.latestVersion ? `v${desktopStatus.latestVersion}` : 'unavailable';
     const buildKind = desktopStatus.signedForDistribution ? 'Signed .app' : 'Preview build';
     const sizeText = formatBytes(desktopStatus.assetSize);
@@ -555,7 +556,7 @@ export function createUpdateDrawer(options?: Record<string, any>) {
     if (!o.silent) {
       dom.updateCheckBtn.disabled = true;
       dom.updateBadge.textContent = 'Checking…';
-      setNotice(host ? 'Checking GitHub Releases for macOS builds…' : 'Checking npm registry…');
+      setNotice(host ? 'Checking GitHub Releases for desktop builds…' : 'Checking npm registry…');
     }
     try {
       if (host) {
@@ -590,7 +591,7 @@ export function createUpdateDrawer(options?: Record<string, any>) {
     dom.updateConsoleWrap.hidden = false;
 
     if (host) {
-      setNotice('Preparing Onboarder for Mac update…');
+      setNotice('Preparing desktop update…');
       render();
       try {
         const mode = desktopStatus?.canAutoUpdate ? 'auto' : 'dmg';

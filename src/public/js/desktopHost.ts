@@ -2,7 +2,7 @@ export type SidebarLayout = 'vertical' | 'horizontal';
 
 /** The browser has no native privileges. Only the packaged preload supplies this API. */
 export interface DesktopUpdateStatus {
-  platform: 'macos-app';
+  platform: 'macos-app' | 'windows-app';
   currentVersion: string;
   coreVersion: string;
   arch: string;
@@ -43,6 +43,7 @@ export interface DesktopUpdateProgress {
 }
 
 export interface DesktopHost {
+  platform?: string;
   initial(): Promise<{ root: string | null; temporary: boolean; version: string; appearance: AppearanceState; cloneStorage: 'permanent' | 'temporary'; recents: { path: string; name: string; openedAt: number }[] }>;
   home(): Promise<void>;
   preferences(patch?: { motion?: 'system' | 'reduced'; cloneStorage?: 'permanent' | 'temporary'; sidebarLayout?: SidebarLayout }): Promise<{ appearance: AppearanceState; cloneStorage: 'permanent' | 'temporary' }>;
@@ -53,7 +54,7 @@ export interface DesktopHost {
   clearRecents(): Promise<void>;
   reveal(): Promise<void>;
   credential(action: 'get' | 'set' | 'delete', endpoint: string, secret?: string): Promise<string | null>;
-  terminal(action: 'create' | 'write' | 'resize' | 'close', input: { id?: string; kind?: 'chat' | 'shell'; data?: string; cols?: number; rows?: number }): Promise<{ id?: string }>;
+  terminal(action: 'create' | 'write' | 'resize' | 'close', input: { id?: string; kind?: 'chat' | 'shell' | 'powershell' | 'cmd' | 'bash'; data?: string; cols?: number; rows?: number }): Promise<{ id?: string }>;
   update(action: 'status' | 'check' | 'install' | 'restart' | 'dismiss' | 'set-auto-check' | 'open-release', input?: { force?: boolean; mode?: 'auto' | 'dmg'; version?: string; viewed?: boolean; autoCheck?: boolean }): Promise<DesktopUpdateStatus>;
   subscribe(listener: (event: { type: string; [key: string]: any }) => void): () => void;
   dropped(files: File[]): Promise<void>;

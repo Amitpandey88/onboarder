@@ -1,0 +1,12 @@
+{
+  "appId": "io.github.amitpandey88.onboarder.windows",
+  "productName": "Onboarder",
+  "extraMetadata": { "version": "0.1.0" },
+  "directories": { "output": "../windows/dist/renderer" },
+  "files": ["src/main.mjs", "src/preload.cjs", "src/policy.mjs", "src/store.mjs", "src/backendClient.mjs", "src/appearance.mjs", "src/clones.mjs", "src/updater.mjs", "!node_modules/**"],
+  "extraResources": [{ "from": "../windows/dist/workspace", "to": "workspace" }],
+  "asar": true,
+  "npmRebuild": false,
+  "afterPack": "scripts/fuses.cjs",
+  "win": { "target": "dir" }
+}

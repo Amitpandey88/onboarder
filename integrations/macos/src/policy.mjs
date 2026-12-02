@@ -40,7 +40,7 @@ export function terminalInput(action, input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Invalid terminal request.');
   if (!['create', 'write', 'resize', 'close'].includes(action)) throw new Error('Unknown terminal action.');
   if (action === 'create') {
-    if (!['chat', 'shell'].includes(input.kind)) throw new Error('Unknown terminal kind.');
+    if (!(process.platform === 'win32' ? ['chat', 'shell', 'powershell', 'cmd', 'bash'] : ['chat', 'shell']).includes(input.kind)) throw new Error('Unknown terminal kind.');
   } else if (!/^[a-f0-9-]{36}$/.test(input.id || '')) throw new Error('Invalid terminal id.');
   if (action === 'write') text(input.data, 65536);
   if (action === 'resize' || action === 'create') for (const [key, max] of [['cols', 500], ['rows', 200]]) {

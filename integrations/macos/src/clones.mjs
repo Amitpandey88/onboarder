@@ -28,11 +28,18 @@ export async function cloneRepository({ url, destination, operationId = randomUU
   const staging = await fs.mkdtemp(path.join(path.dirname(destination), '.onboarder-clone-'));
   const checkout = path.join(staging, 'checkout');
   let cancelled = false, child;
-  const stop = () => { cancelled = true; try { process.kill(-child.pid, 'SIGTERM'); } catch {} };
+  const terminate = signal => {
+    if (!child?.pid || child.exitCode !== null) return;
+    if (process.platform === 'win32') {
+      spawn(path.join(process.env.SystemRoot, 'System32/taskkill.exe'), ['/pid', String(child.pid), '/t', '/f'],
+        { windowsHide: true, stdio: 'ignore' }).once('error', () => child.kill());
+    } else { try { process.kill(-child.pid, signal); } catch {} }
+  };
+  const stop = () => { cancelled = true; terminate('SIGTERM'); };
   try {
     emit({ type: 'clone-progress', operationId, phase: 'Connecting to repository', percent: null, detail: 'Contacting Git and checking access…' });
     await new Promise((resolve, reject) => {
-      child = spawn('git', ['-c', 'core.hooksPath=/dev/null', 'clone', '--progress', '--filter=blob:none', '--single-branch', '--', url, checkout], { detached: true, stdio: ['ignore', 'ignore', 'pipe'], env: { ...env, GIT_TERMINAL_PROMPT: '0', GIT_ASKPASS: '/usr/bin/false', SSH_ASKPASS: '/usr/bin/false' } });
+      child = spawn('git', ['-c', 'core.hooksPath=/dev/null', 'clone', '--progress', '--filter=blob:none', '--single-branch', '--', url, checkout], { windowsHide: true, detached: process.platform !== 'win32', stdio: ['ignore', 'ignore', 'pipe'], env: { ...env, GIT_TERMINAL_PROMPT: '0', GIT_ASKPASS: '/usr/bin/false', SSH_ASKPASS: '/usr/bin/false' } });
       jobs.add(child); operations.set(operationId, stop); emit({ type: 'activity', active: true });
       let remaining = '', highest = 0, timedOut = false;
       child.stderr.on('data', chunk => {
@@ -42,10 +49,10 @@ export async function cloneRepository({ url, destination, operationId = randomUU
       });
       const timer = setTimeout(() => { timedOut = true; cancel(); }, timeout);
       let forceTimer;
-      const cancel = () => { stop(); forceTimer = setTimeout(() => { try { process.kill(-child.pid, 'SIGKILL'); } catch {} }, 1200); };
+      const cancel = () => { stop(); forceTimer = setTimeout(() => { terminate('SIGKILL'); }, 1200); };
       operations.set(operationId, cancel);
       const done = () => { clearTimeout(timer); clearTimeout(forceTimer); jobs.delete(child); operations.delete(operationId); emit({ type: 'activity', active: jobs.size > 0 }); };
-      child.once('error', () => { done(); reject(new Error('Git is unavailable. Install Git or Apple Command Line Tools, then retry.')); });
+      child.once('error', () => { done(); reject(new Error('Git is unavailable. Install Git, then retry.')); });
       child.once('close', code => { done(); code === 0 && !cancelled ? resolve() : reject(new Error(timedOut ? 'Cloning timed out. Check the connection and retry.' : cancelled ? 'Clone cancelled.' : 'Git could not clone this repository. Check the URL, connection and your Git access.')); });
     });
     emit({ type: 'clone-progress', operationId, phase: 'Saving checkout', percent: 99, detail: 'Finishing the local repository…' });

@@ -3,14 +3,26 @@ import { FitAddon } from '@xterm/addon-fit';
 import type { DesktopHost } from '../../../src/public/js/desktopHost.js';
 import '@xterm/xterm/css/xterm.css';
 
-type Kind = 'chat' | 'shell';
+type Kind = 'chat' | 'shell' | 'powershell' | 'cmd' | 'bash';
+const labels = { chat: 'Onboarder Chat', shell: 'Shell', powershell: 'PowerShell', cmd: 'Command Prompt', bash: 'Git Bash' };
 interface Session { term: Terminal; fit: FitAddon; container: HTMLDivElement; button: HTMLButtonElement; wrapper: HTMLDivElement; ended: boolean; dimensions: string }
 
 export function mountTerminal(host: DesktopHost, getRoot: () => string) {
   const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
   const panel = el('terminalPanel'), surface = el('terminalSurface'), tabs = el('terminalTabs');
-  const sessions = new Map<string, Session>(), counts = { chat: 0, shell: 0 };
+  const sessions = new Map<string, Session>(), counts = { chat: 0, shell: 0, powershell: 0, cmd: 0, bash: 0 };
   let active: string | null = null, frame = 0, creating: Promise<void> | null = null, retryKind: Kind = 'shell';
+  const shellButton = el<HTMLButtonElement>('newShellTerminal');
+  const profiles = document.createElement('select');
+  if (host.platform === 'win32') {
+    profiles.className = 'btn btn-ghost btn-sm';
+    profiles.setAttribute('aria-label', 'Shell profile');
+    for (const kind of ['powershell', 'cmd', 'bash'] as const) profiles.add(new Option(labels[kind], kind));
+    try { const saved = localStorage.getItem('onboarder.windows.shell'); if (saved && [...profiles.options].some(o => o.value === saved)) profiles.value = saved; } catch {}
+    profiles.onchange = () => { try { localStorage.setItem('onboarder.windows.shell', profiles.value); } catch {} };
+    shellButton.before(profiles);
+  }
+  const defaultShell = (): Kind => host.platform === 'win32' ? profiles.value as Kind : 'shell';
   const key = () => 'onboarder.terminal.height.' + getRoot();
   function setHeight(height: number) {
     const toolbar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--toolbar-height')) || 60;
@@ -37,7 +49,7 @@ export function mountTerminal(host: DesktopHost, getRoot: () => string) {
     if (panel.hidden) { let saved = 280; try { saved = Number(localStorage.getItem(key())) || 280; } catch {} setHeight(saved); }
     panel.hidden = false; document.body.dataset.terminal = 'true';
     el('terminalToggle').setAttribute('aria-expanded', 'true');
-    el('terminalProject').textContent = getRoot().split('/').pop() || 'Terminal'; el('terminalProject').dataset.tooltip = getRoot();
+    el('terminalProject').textContent = getRoot().split(/[\\/]/).pop() || 'Terminal'; el('terminalProject').dataset.tooltip = getRoot();
     resize(); window.dispatchEvent(new Event('resize'));
   }
   function hide() {
@@ -52,7 +64,7 @@ export function mountTerminal(host: DesktopHost, getRoot: () => string) {
   async function create(kind: Kind) {
     if (creating) return creating;
     if (!getRoot()) return;
-    show(); retryKind = kind; status('Starting ' + (kind === 'shell' ? 'shell' : 'Onboarder Chat') + '…'); el('terminalRetry').hidden = true;
+    show(); retryKind = kind; status('Starting ' + labels[kind] + '…'); el('terminalRetry').hidden = true;
     for (const id of ['newChatTerminal', 'newShellTerminal']) el<HTMLButtonElement>(id).disabled = true;
     creating = (async () => {
       let id: string | undefined;
@@ -60,12 +72,12 @@ export function mountTerminal(host: DesktopHost, getRoot: () => string) {
         const result = await host.terminal('create', { kind, cols: 100, rows: 24 }); id = result.id;
         if (!id) throw new Error('The terminal could not be started.');
         const container = document.createElement('div'); container.id = 'terminal-' + id; container.setAttribute('role', 'tabpanel'); surface.append(container);
-        const term = new Terminal({ fontFamily: 'Menlo, monospace', fontSize: 12, scrollback: 4000, allowProposedApi: false, theme: { background: '#211e19', foreground: '#ece7db', cursor: '#8fbd9f' } });
+        const term = new Terminal({ fontFamily: 'Cascadia Mono, Consolas, Menlo, monospace', fontSize: 12, scrollback: 4000, allowProposedApi: false, theme: { background: '#211e19', foreground: '#ece7db', cursor: '#8fbd9f' } });
         const fit = new FitAddon(); term.loadAddon(fit); term.open(container); term.parser.registerOscHandler(52, () => true);
         const wrapper = document.createElement('div'); wrapper.className = 'terminal-tab';
         const button = document.createElement('button'); button.className = 'btn btn-ghost btn-sm'; button.id = 'terminal-tab-' + id;
         button.setAttribute('role', 'tab'); button.setAttribute('aria-controls', container.id); container.setAttribute('aria-labelledby', button.id);
-        const number = ++counts[kind]; button.textContent = (kind === 'chat' ? 'Onboarder Chat' : 'Shell') + (number > 1 ? ' ' + number : '');
+        const number = ++counts[kind]; button.textContent = labels[kind] + (number > 1 ? ' ' + number : '');
         const sessionId = id; button.onclick = () => select(sessionId);
         const close = document.createElement('button'); close.className = 'btn btn-ghost btn-sm'; close.textContent = '×'; close.setAttribute('aria-label', 'Close ' + button.textContent);
         close.onclick = async () => {
@@ -97,7 +109,7 @@ export function mountTerminal(host: DesktopHost, getRoot: () => string) {
     const next = event.key === 'Home' ? 0 : event.key === 'End' ? ids.length - 1 : (index + (event.key === 'ArrowRight' ? 1 : -1) + ids.length) % ids.length;
     if (ids[next]) { select(ids[next]); sessions.get(ids[next])!.button.focus(); }
   });
-  el('terminalClose').onclick = hide; el('newChatTerminal').onclick = () => { void create('chat'); }; el('newShellTerminal').onclick = () => { void create('shell'); }; el('terminalRetry').onclick = () => { void create(retryKind); };
+  el('terminalClose').onclick = hide; el('newChatTerminal').onclick = () => { void create('chat'); }; el('newShellTerminal').onclick = () => { void create(defaultShell()); }; el('terminalRetry').onclick = () => { void create(retryKind); };
   // Ctrl+` belongs to the native menu; a second renderer listener toggles twice.
   const resizer = el('terminalResizer');
   resizer.onpointerdown = event => {
@@ -110,5 +122,5 @@ export function mountTerminal(host: DesktopHost, getRoot: () => string) {
   resizer.onkeydown = event => { if (['ArrowUp', 'ArrowDown'].includes(event.key)) { event.preventDefault(); setHeight(panel.getBoundingClientRect().height + (event.key === 'ArrowUp' ? 20 : -20)); resize(); try { localStorage.setItem(key(), String(panel.getBoundingClientRect().height)); } catch {} window.dispatchEvent(new Event('resize')); } };
   new ResizeObserver(resize).observe(surface);
   window.addEventListener('resize', () => { if (!panel.hidden) setHeight(panel.getBoundingClientRect().height); resize(); });
-  return { hide, async toggle() { if (!panel.hidden) hide(); else { show(); if (!sessions.size) await create('shell'); else if (active) select(active); } } };
+  return { hide, async toggle() { if (!panel.hidden) hide(); else { show(); if (!sessions.size) await create(defaultShell()); else if (active) select(active); } } };
 }

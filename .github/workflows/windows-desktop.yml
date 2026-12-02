@@ -20,8 +20,35 @@ jobs:
           persist-credentials: false
       - name: Compile native Windows programs
         working-directory: integrations/windows
-        run: cargo build --release
+        run: cargo build --locked --release
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.20.0'
+      - name: Build shared workspace and stage Windows runtime
+        run: |
+          npm ci --ignore-scripts
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm run build
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm ci --prefix integrations/macos --ignore-scripts
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node integrations/windows/stage.mjs
+      - name: Package desktop renderer
+        working-directory: integrations/macos
+        run: node node_modules/electron-builder/cli.js --config ../windows/renderer.json --win dir --x64 --publish never
+      - name: Create installer
+        working-directory: integrations/windows
+        run: |
+          & "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe" setup.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $file = Get-Item dist/installer/*.exe
+          "$((Get-FileHash $file).Hash.ToLower())  $($file.Name)" | Set-Content dist/installer/SHA256SUMS -Encoding ascii
+      - name: Install and exercise Windows desktop
+        run: ./integrations/windows/smoke.ps1
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: windows-cargo-lock
-          path: integrations/windows/Cargo.lock
+          name: Onboarder-Windows-x64
+          path: integrations/windows/dist/installer/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 30

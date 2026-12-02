@@ -297,7 +297,7 @@ function enterExplorer(payload, opts) {
     `<span class="repo-name">${escapeHtml(state.scan.name)}</span>` +
     `<span class="repo-sub">${escapeHtml(repoSubLabel())}</span>`;
   dom.repoChip.title = state.scan.root;
-  dom.repoChip.dataset.tooltip = state.scan.name + '\n' + state.scan.root + (desktopHost() ? '\nShow in Finder' : '\nClick to copy path');
+  dom.repoChip.dataset.tooltip = state.scan.name + '\n' + state.scan.root + (desktopHost() ? '\nShow in file manager' : '\nClick to copy path');
   dom.brandNote.textContent = state.scan.stats.filesParsed + ' files · ' + state.scan.stats.edgeCount + ' connections';
 
   renderSidebar();

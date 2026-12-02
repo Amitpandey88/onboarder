@@ -26,14 +26,14 @@ export class DesktopStore {
     if (action === 'get') {
       const stored = (await this.read('credentials'))[id];
       if (!stored) return null;
-      if (!await this.encryption.isAsyncEncryptionAvailable()) throw new Error('Unlock your Mac Keychain to use the saved key.');
+      if (!await this.encryption.isAsyncEncryptionAvailable()) throw new Error('Unlock your operating system credential store to use the saved key.');
       return this.encryption.decryptStringAsync(Buffer.from(stored, 'base64'));
     }
     if (action === 'delete') { await this.update('credentials', value => { delete value[id]; return value; }); return null; }
     if (action !== 'set') throw new Error('Unknown credential action.');
     text(secret, 16384);
     if (!secret) throw new Error('Enter a key before remembering it.');
-    if (!await this.encryption.isAsyncEncryptionAvailable()) throw new Error('Keychain storage is unavailable. Leave Remember unchecked to use a key for this session.');
+    if (!await this.encryption.isAsyncEncryptionAvailable()) throw new Error('Encrypted credential storage is unavailable. Leave Remember unchecked to use a key for this session.');
     const encrypted = await this.encryption.encryptStringAsync(secret);
     await this.update('credentials', value => ({ ...value, [id]: encrypted.toString('base64') })); return null;
   }

@@ -1,5 +1,6 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 contextBridge.exposeInMainWorld('onboarderDesktop', {
+  platform: process.platform,
   initial: () => ipcRenderer.invoke('desktop:initial'),
   home: () => ipcRenderer.invoke('desktop:home'),
   preferences: patch => ipcRenderer.invoke('desktop:preferences', patch),

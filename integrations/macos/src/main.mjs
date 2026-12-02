@@ -22,7 +22,12 @@ if (!hasInstanceLock) app.quit();
 function environment() {
   const env = { ...process.env };
   for (const key of Object.keys(env)) if (/^(?:ELECTRON_|NODE_OPTIONS$|NODE_PATH$|DYLD_|ONBOARDER_GITHUB_(?:CONFIG_FILE|WEBHOOK_SECRET)$|ONBOARDER_TEAM_FILE$)/.test(key)) delete env[key];
-  env.PATH = [path.join(resources, 'desktop-bin'), path.join(resources, 'node/bin'), path.join(os.homedir(), '.local/bin'), '/opt/homebrew/bin', '/usr/local/bin', env.PATH || '/usr/bin:/bin:/usr/sbin:/sbin'].join(':');
+  if (process.platform === 'win32') {
+    const inheritedPath = Object.keys(env).find(key => key.toLowerCase() === 'path');
+    const previous = env[inheritedPath] || '';
+    if (inheritedPath) delete env[inheritedPath];
+    env.PATH = [path.join(resources, 'desktop-bin'), path.join(resources, 'node'), previous].join(path.delimiter);
+  } else env.PATH = [path.join(resources, 'desktop-bin'), path.join(resources, 'node/bin'), path.join(os.homedir(), '.local/bin'), '/opt/homebrew/bin', '/usr/local/bin', env.PATH || '/usr/bin:/bin:/usr/sbin:/sbin'].join(':');
   env.ONBOARDER_CONFIG = path.join(app.getPath('userData'), 'desktop-server.json'); env.NO_OPEN = '1';
   return env;
 }
@@ -50,7 +55,7 @@ async function createWindow(root = null, options = {}) {
   const ses = session.fromPartition(partition);
   const saved = (await store.read('windows'))[root || 'welcome'];
   const window = new BrowserWindow({ width: saved?.width >= 800 && saved.width <= 3000 ? saved.width : 1440, height: saved?.height >= 600 && saved.height <= 2000 ? saved.height : 920, minWidth: 800, minHeight: 600,
-    title: root ? `${path.basename(root)} — Onboarder` : 'Onboarder', titleBarStyle: 'hiddenInset', backgroundColor: '#f7f4ed', show: false,
+    title: root ? `${path.basename(root)} — Onboarder` : 'Onboarder', titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default', backgroundColor: '#f7f4ed', show: false,
     webPreferences: { session: ses, preload: path.join(here, 'preload.cjs'), nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true, spellcheck: false, webviewTag: false, safeDialogs: true },
   });
   const contentsId = window.webContents.id;
@@ -161,7 +166,7 @@ register('clone', async (record, url, options = {}) => {
   if (storage === 'temporary') {
     destination = temporaryRoot = await temporaryProjects.create(parsedName); record.pendingTemps.add(temporaryRoot);
   } else {
-    const result = await dialog.showSaveDialog(record.window, { title: 'Keep this repository on your Mac', defaultPath: path.join(app.getPath('documents'), parsedName.replace(/[^a-zA-Z0-9._-]/g, '-')) });
+    const result = await dialog.showSaveDialog(record.window, { title: 'Choose where to keep this repository', defaultPath: path.join(app.getPath('documents'), parsedName.replace(/[^a-zA-Z0-9._-]/g, '-')) });
     if (result.canceled || !result.filePath) return;
     destination = result.filePath;
   }
@@ -184,7 +189,8 @@ register('clone', async (record, url, options = {}) => {
 });
 
 async function appearanceState(preferences) {
-  return resolveAppearance(preferences || await store.read('preferences'), { reducedMotion: systemPreferences.getAnimationSettings().prefersReducedMotion });
+  const saved = preferences || await store.read('preferences');
+  return resolveAppearance(process.platform === 'win32' ? { sidebarLayout: 'horizontal', ...saved } : saved, { reducedMotion: systemPreferences.getAnimationSettings().prefersReducedMotion });
 }
 async function applyAppearance(record, state = null) {
   state ||= await appearanceState();
@@ -225,7 +231,7 @@ async function triggerMenuUpdateCheck() {
     return;
   }
   if (status.updateAvailable && status.latestVersion) {
-    const actionLabel = status.canAutoUpdate ? 'Download & Update' : (status.canDownloadInstaller ? 'Download .dmg' : 'View Release');
+    const actionLabel = status.canAutoUpdate ? 'Download & Update' : (status.canDownloadInstaller ? 'Download installer' : 'View Release');
     const { response } = await dialog.showMessageBox({ type: 'info', message: `Onboarder v${status.latestVersion} is available`, detail: `You are running v${status.currentVersion}.${status.installReason ? '\n\n' + status.installReason : ''}`, buttons: [actionLabel, 'View Release', 'Cancel'], defaultId: 0, cancelId: 2 });
     if (response === 0) {
       if (status.canAutoUpdate || status.canDownloadInstaller) {
@@ -239,7 +245,7 @@ async function triggerMenuUpdateCheck() {
     return;
   }
   if (status.error) { showError(new Error(status.error)); return; }
-  await dialog.showMessageBox({ type: 'info', message: `Onboarder v${status.currentVersion} is up to date`, detail: 'No newer Onboarder for macOS releases were found.', buttons: ['OK'] });
+  await dialog.showMessageBox({ type: 'info', message: `Onboarder v${status.currentVersion} is up to date`, detail: 'No newer desktop releases were found.', buttons: ['OK'] });
 }
 async function reloadWorkspace() {
   const record = focused(); if (!record) return;
@@ -256,10 +262,10 @@ function updateMenu() {
       ? { label: `Update Available (v${latestUpdateStatus.latestVersion})…`, click: () => { void triggerMenuUpdateCheck().catch(showError); } }
       : { label: 'Check for Updates…', click: () => { void triggerMenuUpdateCheck().catch(showError); } };
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { label: 'Onboarder', submenu: [{ label: 'About Onboarder', click: () => action('about-onboarder') }, appUpdateItem, { type: 'separator' }, { label: 'Settings…', accelerator: 'Cmd+,', click: () => action('settings') }, { type: 'separator' }, { role: 'services' }, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { role: 'quit' }] },
-    { label: 'File', submenu: [{ label: 'Open Project…', accelerator: 'Cmd+O', click: () => chooseProject(focused()).catch(showError) }, { label: 'Project Home', accelerator: 'Cmd+Shift+N', click: () => createWindow().catch(showError) }, { role: 'recentDocuments', submenu: [{ role: 'clearRecentDocuments' }] }, { label: 'Reveal Project in Finder', click: () => { const r = focused(); if (r?.root) shell.showItemInFolder(r.root); } }, { type: 'separator' }, { role: 'close' }] },
+    { label: 'Onboarder', submenu: [{ label: 'About Onboarder', click: () => action('about-onboarder') }, appUpdateItem, { type: 'separator' }, { label: 'Settings…', accelerator: 'CmdOrCtrl+,', click: () => action('settings') }, { type: 'separator' }, { role: 'services' }, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { role: 'quit' }] },
+    { label: 'File', submenu: [{ label: 'Open Project…', accelerator: 'CmdOrCtrl+O', click: () => chooseProject(focused()).catch(showError) }, { label: 'Project Home', accelerator: 'CmdOrCtrl+Shift+N', click: () => createWindow().catch(showError) }, { role: 'recentDocuments', submenu: [{ role: 'clearRecentDocuments' }] }, { label: process.platform === 'win32' ? 'Show in File Explorer' : 'Reveal Project in Finder', click: () => { const r = focused(); if (r?.root) shell.showItemInFolder(r.root); } }, { type: 'separator' }, { role: 'close' }] },
     { role: 'editMenu' },
-    { label: 'View', submenu: [{ label: 'Search', accelerator: 'Cmd+K', click: () => action('search') }, { label: 'Toggle Terminal', accelerator: 'Ctrl+`', click: () => action('terminal') }, { type: 'separator' }, { id: 'reload-workspace', label: 'Reload Workspace', accelerator: 'Cmd+R', click: () => reloadWorkspace().catch(showError) }, { role: 'togglefullscreen' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, ...(!app.isPackaged ? [{ role: 'toggleDevTools' }] : [])] },
+    { label: 'View', submenu: [{ label: 'Search', accelerator: 'CmdOrCtrl+K', click: () => action('search') }, { label: 'Toggle Terminal', accelerator: 'Ctrl+`', click: () => action('terminal') }, { type: 'separator' }, { id: 'reload-workspace', label: 'Reload Workspace', accelerator: 'CmdOrCtrl+R', click: () => reloadWorkspace().catch(showError) }, { role: 'togglefullscreen' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, ...(!app.isPackaged ? [{ role: 'toggleDevTools' }] : [])] },
     { role: 'windowMenu' }, { role: 'help', submenu: [{ label: 'Check for Updates…', click: () => { void triggerMenuUpdateCheck().catch(showError); } }, { label: 'Releases on GitHub', click: () => shell.openExternal(GITHUB_RELEASES_PAGE) }, { label: 'Documentation', click: () => shell.openExternal('https://github.com/Amitpandey88/onboarder#readme') }] },
   ]));
 }
@@ -315,7 +321,7 @@ latestUpdateStatus = await updater.getStatus().catch(() => null);
 temporaryProjects = new TemporaryProjects(path.join(app.getPath('userData'), 'temporary-projects'));
 await temporaryProjects.sweep();
 nativeTheme.on('updated', () => { void refreshAppearance(); });
-systemPreferences.subscribeWorkspaceNotification('NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification', () => { void refreshAppearance(); });
+if (process.platform === 'darwin') systemPreferences.subscribeWorkspaceNotification('NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification', () => { void refreshAppearance(); });
 app.setAboutPanelOptions({ applicationName: 'Onboarder', applicationVersion: app.getVersion(), version: `Desktop preview · core ${coreVersion}`, copyright: 'MIT licensed · Amit Pandey', website: 'https://onboarder.amit.codes/' });
 updateMenu();
 void backend(telegramService).catch(() => {});

@@ -163,18 +163,22 @@ function selectAsset(assets, { version, arch, ext }) {
   return null;
 }
 
-export function selectMacosRelease(releases, { currentVersion, arch = process.arch } = {}) {
+export function selectMacosRelease(releases, options = {}) {
+  return selectDesktopRelease(releases, options, 'darwin');
+}
+export function selectDesktopRelease(releases, { currentVersion, arch = process.arch }, platform) {
+  const windows = platform === 'win32';
   if (!Array.isArray(releases)) return null;
   const candidates = [];
   for (const release of releases) {
     if (!release || release.draft) continue;
     const tag = typeof release.tag_name === 'string' ? release.tag_name.trim() : '';
-    const match = tag.match(/^macos-v(.+)$/i);
+    const match = tag.match(windows ? /^windows-v(.+)$/i : /^macos-v(.+)$/i);
     if (!match) continue;
     const version = normalizeMacosVersion(match[1]);
     if (!version) continue;
-    const zipChoice = selectAsset(release.assets, { version, arch, ext: 'zip' });
-    const dmgChoice = selectAsset(release.assets, { version, arch, ext: 'dmg' });
+    const zipChoice = windows ? null : selectAsset(release.assets, { version, arch, ext: 'zip' });
+    const dmgChoice = selectAsset(release.assets, { version, arch, ext: windows ? 'exe' : 'dmg' });
     if (!zipChoice && !dmgChoice) continue;
     candidates.push({ release, tag, version, zipChoice, dmgChoice });
   }
@@ -489,6 +493,10 @@ export class DesktopUpdater {
   }
 
   async _assess() {
+    if (this.platform === 'win32') return {
+      canAutoUpdate: false, installPath: this.execPath,
+      reason: 'Download the checksum-verified Windows installer and open it to update.',
+    };
     return assessMacosInstall({
       platform: this.platform,
       isPackaged: this.isPackaged,
@@ -527,7 +535,7 @@ export class DesktopUpdater {
     }
 
     return {
-      platform: 'macos-app',
+      platform: this.platform === 'win32' ? 'windows-app' : 'macos-app',
       currentVersion: this.currentVersion,
       coreVersion: this.coreVersion,
       arch: this.arch,
@@ -549,7 +557,7 @@ export class DesktopUpdater {
       assetName: preferredAsset?.name || release?.primaryAssetName || null,
       assetSize: preferredAsset?.size ?? release?.primaryAssetSize ?? null,
       assetSha256: preferredAsset?.digest || null,
-      signedForDistribution: release ? !release.isDevelopment : false,
+      signedForDistribution: this.platform !== 'win32' && release ? !release.isDevelopment : false,
       releaseUrl: release?.releaseUrl || GITHUB_RELEASES_PAGE,
       releaseNotes: release?.releaseNotes || null,
       publishedAt: release?.publishedAt || null,
@@ -613,7 +621,7 @@ export class DesktopUpdater {
         });
         const jsonText = await readBoundedText(response, METADATA_MAX_BYTES);
         const releases = JSON.parse(jsonText);
-        const selected = selectMacosRelease(releases, { currentVersion: this.currentVersion, arch: this.arch });
+        const selected = selectDesktopRelease(releases, { currentVersion: this.currentVersion, arch: this.arch }, this.platform);
         this.lastRelease = selected;
         this.lastError = null;
         await this._updateRecord(prev => ({
@@ -861,7 +869,7 @@ export class DesktopUpdater {
 
         const installerAsset = release.dmgAsset || release.zipAsset;
         if (!installerAsset) {
-          throw new Error('No downloadable macOS installer asset found for this architecture.');
+          throw new Error('No downloadable desktop installer asset found for this architecture.');
         }
         const expectedSha = await this._expectedSha256(release, installerAsset).catch(err => {
           if (release.sumsUrl || installerAsset.digest) throw err;
