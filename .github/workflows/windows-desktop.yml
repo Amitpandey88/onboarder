@@ -127,8 +127,24 @@ jobs:
           node msix.mjs --arch=x64
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Run CRT, Defender, install, terminal, web, perf, auto-update, and MSIX smoke
+        timeout-minutes: 15
         shell: pwsh
         run: ./integrations/windows/smoke.ps1
+      - name: Capture Windows Store listing screenshot
+        timeout-minutes: 3
+        shell: pwsh
+        run: |
+          $installDir = Join-Path $env:RUNNER_TEMP 'Onboarder installed'
+          $setup = Get-Item integrations/windows/dist/installer/*.exe
+          $installer = Start-Process $setup.FullName -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$installDir`"" -Wait -PassThru
+          if ($installer.ExitCode) { exit $installer.ExitCode }
+          node integrations/windows/store-screenshot.mjs $installDir
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: Onboarder-Windows-Store-listing
+          path: integrations/windows/dist/qa/store/
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Onboarder-Windows-x64
