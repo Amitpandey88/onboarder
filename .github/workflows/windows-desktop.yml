@@ -35,14 +35,6 @@ jobs:
           npm --prefix integrations/macos run typecheck
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node integrations/windows/stage.mjs
-      - name: Record generated browser assets
-        shell: bash
-        run: git diff --binary --output=browser-generated.patch -- public
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: hashFiles('browser-generated.patch') != ''
-        with:
-          name: browser-generated
-          path: browser-generated.patch
       - name: Package desktop renderer
         working-directory: integrations/macos
         run: node node_modules/electron-builder/cli.js --config ../windows/renderer.json --win dir --x64 --publish never

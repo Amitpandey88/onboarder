@@ -32,32 +32,34 @@ try {
   }
   await page.locator('#terminalToggle').click();
   await page.getByRole('tab', { name: 'PowerShell', exact: true }).waitFor();
-  for (const [kind, command, result] of [
+  await page.evaluate(() => {
+    window.testTerminalOutput = {};
+    window.onboarderDesktop.subscribe(event => {
+      if (event.type === 'terminal-data') window.testTerminalOutput[event.id] = ((window.testTerminalOutput[event.id] || '') + event.data).slice(-32768);
+    });
+  });
+  for (const [kind, command, expected] of [
     ['cmd', 'set /a 100019+72', '100091'],
     ['powershell', 'Write-Output (100020+73)', '100093'],
     ['bash', 'echo $((100021+74))', '100095'],
   ]) {
-    const output = await page.evaluate(async ({ kind, command, expected }) => {
-      const host = window.onboarderDesktop;
-      const { id } = await host.terminal('create', { kind, cols: 98, rows: 25 });
-      let text = '';
-      let unsubscribe;
-      try {
-        const received = new Promise((resolve, reject) => {
-          const timeout = setTimeout(() => reject(new Error(kind + ' output: ' + text.slice(-1500))), 20000);
-          unsubscribe = host.subscribe(event => {
-            if (event.type !== 'terminal-data' || event.id !== id) return;
-            text += event.data;
-            if (text.includes(expected)) { clearTimeout(timeout); resolve(true); }
-          });
-        });
-        await host.terminal('resize', { id, cols: 99, rows: 26 });
-        await host.terminal('write', { id, data: command + '\r' });
-        return await received;
-      } finally { unsubscribe?.(); await host.terminal('close', { id }); }
-    }, { kind, command, expected: result });
-    assert.equal(output, true);
-    console.log(kind + ' passed');
+    await page.getByLabel('Shell profile').selectOption(kind);
+    const previous = await page.locator('#terminalSurface [role=tabpanel]:visible').getAttribute('id');
+    await page.locator('#newShellTerminal').click();
+    await page.waitForFunction(old => {
+      const pane = document.querySelector('#terminalSurface [role=tabpanel]:not([hidden])');
+      return pane && pane.id !== old;
+    }, previous);
+    const pane = page.locator('#terminalSurface [role=tabpanel]:visible');
+    const id = (await pane.getAttribute('id')).slice('terminal-'.length);
+    // ConPTY requests the cursor position on startup; the real xterm UI
+    // answers that handshake before the shell prints its first prompt.
+    await page.waitForFunction(id => (window.testTerminalOutput[id] || '').replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '').trim().length > 2, id);
+    await pane.locator('.xterm-helper-textarea').focus();
+    await page.keyboard.insertText(command);
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(({ id, expected }) => window.testTerminalOutput[id]?.includes(expected), { id, expected });
+    console.log(kind + ' passed through the terminal UI');
   }
   await page.locator('#newChatTerminal').click();
   await page.getByRole('tab', { name: 'Onboarder Chat', exact: true }).waitFor();
