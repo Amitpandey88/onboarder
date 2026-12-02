@@ -56,10 +56,9 @@ async function resolveNodeRuntime() {
     throw new Error(`Node archive checksum mismatch for ${zipName}`);
   }
   await fs.rm(extractDir, { recursive: true, force: true });
-  execFileSync('powershell.exe', [
-    '-NoLogo', '-NoProfile', '-Command',
-    `Expand-Archive -Path '${zipPath.replace(/'/g, "''")}' -DestinationPath '${cacheDir.replace(/'/g, "''")}' -Force`,
-  ], { stdio: 'inherit' });
+  const tarExe = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe');
+  execFileSync(tarExe, ['-xf', zipPath, '-C', cacheDir], { stdio: 'inherit' });
+  await fs.stat(path.join(extractDir, 'node.exe'));
   return extractDir;
 }
 
@@ -76,7 +75,7 @@ await fs.mkdir(workspace, { recursive: true });
 
 const runtime = await resolveNodeRuntime();
 const rustRelease = await resolveRustReleaseDir();
-const npm = path.join(runtime, 'node_modules/npm/bin/npm-cli.js');
+const npm = path.join(path.dirname(process.execPath), 'node_modules/npm/bin/npm-cli.js');
 const packlist = JSON.parse(execFileSync(process.execPath, [npm, 'pack', '--dry-run', '--json', '--ignore-scripts'], {
   cwd: project,
   encoding: 'utf8',

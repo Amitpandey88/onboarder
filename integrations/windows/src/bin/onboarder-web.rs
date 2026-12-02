@@ -95,7 +95,7 @@ fn open_url(url: &str) {
             target.as_ptr(),
             std::ptr::null(),
             std::ptr::null(),
-            SW_SHOWNORMAL as i32,
+            SW_SHOWNORMAL,
         );
     }
 }
@@ -305,9 +305,10 @@ fn run() -> io::Result<i32> {
 
     unsafe {
         let instance = GetModuleHandleW(std::ptr::null());
+        #[allow(clippy::manual_dangling_ptr)]
         let icon = LoadImageW(
             instance,
-            1usize as *const u16,
+            1usize as *const u16, // MAKEINTRESOURCEW(1)
             IMAGE_ICON,
             0,
             0,
