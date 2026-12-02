@@ -126,10 +126,24 @@ jobs:
           Copy-Item dist/sbom.json dist/installer/sbom.json -Force
           node msix.mjs --arch=x64
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-      - name: Run CRT, Defender, install, terminal, web, perf, auto-update, and MSIX smoke
+      - name: Verify Store MSIX, installer, Defender, terminal, web and performance
         timeout-minutes: 15
         shell: pwsh
         run: ./integrations/windows/smoke.ps1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Onboarder-Windows-x64
+          path: integrations/windows/dist/installer/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Onboarder-Windows-MSIX-x64
+          path: integrations/windows/dist/msix/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 30
       - name: Capture Windows Store listing screenshot
         timeout-minutes: 3
         shell: pwsh
@@ -145,20 +159,10 @@ jobs:
           name: Onboarder-Windows-Store-listing
           path: integrations/windows/dist/qa/store/
           if-no-files-found: ignore
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: Onboarder-Windows-x64
-          path: integrations/windows/dist/installer/
-          compression-level: 0
-          if-no-files-found: error
-          retention-days: 30
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: Onboarder-Windows-MSIX-x64
-          path: integrations/windows/dist/msix/
-          compression-level: 0
-          if-no-files-found: error
-          retention-days: 30
+      - name: Verify direct-download in-app update
+        timeout-minutes: 7
+        shell: pwsh
+        run: ./integrations/windows/updater-smoke.ps1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

@@ -76,12 +76,13 @@ async function cleanupInstalledProcesses() {
     }
   `;
   try {
-    execFileSync('powershell.exe', ['-NoLogo', '-NoProfile', '-Command', script], { stdio: 'ignore' });
+    execFileSync('powershell.exe', ['-NoLogo', '-NoProfile', '-Command', script], { stdio: 'ignore', timeout: 15000 });
   } catch {}
 }
 
 let app;
 try {
+  console.log('Starting the installed desktop against the update fixture.');
   app = await launchPackaged(path.join(installDir, 'runtime/Onboarder.exe'), [], env);
   const page = await app.firstWindow();
   await page.locator('body[data-ready="true"]').waitFor({ timeout: 60000 });
@@ -100,6 +101,7 @@ try {
   await page.locator('#updateConsoleVerdict.is-err').waitFor({ timeout: 30000 });
   assert.match(await page.locator('#updateConsoleVerdict').textContent(), /checksum mismatch/i);
   tamper = false;
+  console.log('Tampered Windows update rejected.');
 
   // 2. Valid payload downloads, verifies, and prepares Restart to Update.
   await page.locator('#updateInstallBtn').click();
@@ -107,6 +109,7 @@ try {
   const readyStatus = await page.evaluate(() => window.onboarderDesktop.update('status'));
   assert.equal(readyStatus.updateReadyToRestart, true);
   assert.equal(readyStatus.pendingVersion, nextVersion);
+  console.log('Verified fixture installer is ready to restart.');
 
   // 3. Trigger Restart Onboarder -> Electron exits, Rust helper upgrades to nextVersion and relaunches.
   const childExited = new Promise(resolve => app.process().once('exit', resolve));
@@ -150,6 +153,9 @@ try {
 } finally {
   await app?.close().catch(() => {});
   await cleanupInstalledProcesses();
-  await new Promise(resolve => server.close(resolve));
+  await new Promise(resolve => {
+    server.close(resolve);
+    server.closeAllConnections();
+  });
   await fs.rm(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {});
 }
