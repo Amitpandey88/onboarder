@@ -13,11 +13,13 @@ import { updateInput } from '../src/policy.mjs';
 import {
   DesktopUpdater,
   assessMacosInstall,
+  assessWindowsInstall,
   compareVersions,
   isUpdateAvailable,
   parseSemver,
   parseSha256Sums,
   resolveBundleLocation,
+  selectDesktopRelease,
   selectMacosRelease,
 } from '../src/updater.mjs';
 
@@ -292,4 +294,138 @@ test('DesktopUpdater downloads, verifies SHA-256 and bundle, atomically swaps .a
   });
   const blockedHttp = await strictUpdater.checkForUpdates({ force: true });
   assert.match(blockedHttp.error, /Blocked insecure update URL scheme/);
+});
+
+test('Windows in-app auto-update and Microsoft Store gating behave cleanly', async (t) => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'onboarder-win-updater-'));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+
+  const storeDir = path.join(dir, 'userData');
+  const installDir = path.join(dir, 'LocalApp', 'Onboarder');
+  const runtimeExe = path.join(installDir, 'runtime', 'Onboarder.exe');
+  await fs.mkdir(path.dirname(runtimeExe), { recursive: true });
+  await fs.writeFile(path.join(installDir, 'Onboarder.exe'), 'MZ-rust-launcher');
+  await fs.writeFile(runtimeExe, 'MZ-electron-runtime');
+
+  const assessed = await assessWindowsInstall({
+    platform: 'win32',
+    isPackaged: true,
+    execPath: runtimeExe,
+    windowsStore: false,
+    accessCheck: async () => {},
+    existsCheck: async () => true,
+  });
+  assert.equal(assessed.canAutoUpdate, true);
+  assert.equal(assessed.managedByStore, false);
+
+  const storeAssessed = await assessWindowsInstall({
+    platform: 'win32',
+    isPackaged: true,
+    execPath: runtimeExe,
+    windowsStore: true,
+  });
+  assert.equal(storeAssessed.canAutoUpdate, false);
+  assert.equal(storeAssessed.managedByStore, true);
+
+  assert.doesNotThrow(() => updateInput('open-store'));
+
+  const installerBytes = Buffer.concat([Buffer.from('MZ'), Buffer.from('installer-0.2.1-payload')]);
+  const installerSha = createHash('sha256').update(installerBytes).digest('hex');
+  let port = 0;
+  let hits = 0;
+  const server = http.createServer((req, res) => {
+    hits++;
+    const base = `http://127.0.0.1:${port}`;
+    if (req.url.startsWith('/releases')) {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify([{
+        tag_name: 'windows-v0.2.1',
+        draft: false,
+        prerelease: true,
+        html_url: 'https://github.com/Amitpandey88/onboarder/releases/tag/windows-v0.2.1',
+        body: 'Windows auto-update release.',
+        assets: [
+          { name: 'Onboarder-0.2.1-DEVELOPMENT-x64.exe', browser_download_url: `${base}/download/Onboarder-0.2.1-DEVELOPMENT-x64.exe`, size: installerBytes.length },
+          { name: 'SHA256SUMS', browser_download_url: `${base}/download/SHA256SUMS`, size: 120 },
+        ],
+      }]));
+      return;
+    }
+    if (req.url === '/download/SHA256SUMS') {
+      res.writeHead(200, { 'content-type': 'text/plain' });
+      res.end(`${installerSha}  Onboarder-0.2.1-DEVELOPMENT-x64.exe\n`);
+      return;
+    }
+    if (req.url === '/download/Onboarder-0.2.1-DEVELOPMENT-x64.exe') {
+      res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': String(installerBytes.length) });
+      res.end(installerBytes);
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  port = server.address().port;
+
+  const store = new DesktopStore(storeDir, {});
+  const storeUpdater = new DesktopUpdater({
+    store,
+    currentVersion: '0.2.0',
+    coreVersion: '2.1.0',
+    arch: 'x64',
+    platform: 'win32',
+    isPackaged: true,
+    windowsStore: true,
+    storeId: '9N1234567890',
+    execPath: runtimeExe,
+    userDataDir: storeDir,
+    apiUrl: `http://127.0.0.1:${port}/releases`,
+    allowHttpForTests: true,
+  });
+  const storeStatus = await storeUpdater.startupCheck();
+  assert.equal(storeStatus.managedByStore, true);
+  assert.equal(storeStatus.canAutoUpdate, false);
+  assert.equal(storeStatus.storeUrl, 'ms-windows-store://pdp/?ProductId=9N1234567890');
+  assert.equal(hits, 0);
+  await assert.rejects(storeUpdater.installUpdate(), /Microsoft Store/);
+
+  let launchedHandoff = null;
+  let quitCalled = false;
+  const winUpdater = new DesktopUpdater({
+    store,
+    currentVersion: '0.2.0',
+    coreVersion: '2.1.0',
+    arch: 'x64',
+    platform: 'win32',
+    isPackaged: true,
+    windowsStore: false,
+    deferWindowsLaunch: true,
+    execPath: runtimeExe,
+    userDataDir: storeDir,
+    apiUrl: `http://127.0.0.1:${port}/releases`,
+    allowHttpForTests: true,
+    accessCheck: async () => {},
+    existsCheck: async () => true,
+    launchWindowsUpdater: info => { launchedHandoff = info; },
+    quitApp: () => { quitCalled = true; },
+  });
+
+  const checked = await winUpdater.checkForUpdates({ force: true });
+  assert.equal(checked.updateAvailable, true);
+  assert.equal(checked.canAutoUpdate, true);
+  assert.equal(checked.assetName, 'Onboarder-0.2.1-DEVELOPMENT-x64.exe');
+
+  const installed = await winUpdater.installUpdate({ mode: 'auto' });
+  assert.equal(installed.updateReadyToRestart, true);
+  assert.equal(installed.pendingVersion, '0.2.1');
+  assert.equal(installed.state, 'restart-required');
+
+  winUpdater.restartApp();
+  assert.equal(quitCalled, true);
+  assert.equal(launchedHandoff, null);
+  assert.equal(winUpdater.flushPendingWindowsUpdate(), true);
+  assert.equal(launchedHandoff.expectedSha256, installerSha);
+  assert.equal(launchedHandoff.installDir, installDir);
+  assert.ok(selectDesktopRelease([], { currentVersion: '0.2.0', arch: 'x64' }, 'win32') === null);
 });

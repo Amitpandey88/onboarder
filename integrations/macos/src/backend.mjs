@@ -64,6 +64,24 @@ process.on('message', async message => {
 
 async function terminal(action, input) {
   terminalInput(action, input);
+  if (action === 'profiles') {
+    if (process.platform === 'win32') {
+      const { listWindowsProfiles } = await import('./windows-terminal.mjs');
+      return listWindowsProfiles(resources);
+    }
+    return {
+      windowsTerminal: null,
+      profiles: [{ id: 'shell', label: 'Shell', badge: 'SH', available: true }],
+    };
+  }
+  if (action === 'open-external') {
+    if (!projectRoot) throw new Error('Open a repository before starting an external terminal.');
+    if (process.platform === 'win32') {
+      const { openExternalWindowsTerminal } = await import('./windows-terminal.mjs');
+      return openExternalWindowsTerminal(resources, projectRoot);
+    }
+    throw new Error('External terminal handoff is only available on Windows.');
+  }
   if (action === 'create') {
     if (!projectRoot) throw new Error('Open a repository before starting a terminal.');
     if (terminals.size >= 8) throw new Error('Close a terminal before opening another (eight per project).');

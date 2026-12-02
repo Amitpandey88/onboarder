@@ -12,7 +12,9 @@ export function text(value, max = 4096) {
 export function projectPath(value, home, cwd = home) {
   const input = text(value);
   if (!input.trim()) throw new Error('Choose a repository folder.');
-  return input === '~' ? home : input.startsWith('~/') ? path.join(home, input.slice(2)) : path.resolve(cwd, input);
+  if (input === '~') return home;
+  if (input.startsWith('~/') || input.startsWith('~\\')) return path.join(home, input.slice(2));
+  return path.resolve(cwd, input);
 }
 export function endpointId(endpoint) {
   const url = new URL(text(endpoint));
@@ -36,11 +38,23 @@ export function validToken(supplied, expected) {
   const a = Buffer.from(supplied), b = Buffer.from(expected);
   return a.length === b.length && a.length >= 32 && timingSafeEqual(a, b);
 }
+export function isWindowsTerminalKind(kind) {
+  if (typeof kind !== 'string') return false;
+  if (['chat', 'shell', 'powershell', 'pwsh', 'winps', 'cmd', 'bash', 'devps'].includes(kind)) return true;
+  return /^wsl:[A-Za-z0-9._-]{1,64}$/.test(kind);
+}
 export function terminalInput(action, input) {
+  if (!['create', 'write', 'resize', 'close', 'profiles', 'open-external'].includes(action)) throw new Error('Unknown terminal action.');
+  if (action === 'profiles' || action === 'open-external') {
+    if (input !== undefined && (typeof input !== 'object' || Array.isArray(input))) throw new Error('Invalid terminal request.');
+    return input || {};
+  }
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Invalid terminal request.');
-  if (!['create', 'write', 'resize', 'close'].includes(action)) throw new Error('Unknown terminal action.');
   if (action === 'create') {
-    if (!(process.platform === 'win32' ? ['chat', 'shell', 'powershell', 'cmd', 'bash'] : ['chat', 'shell']).includes(input.kind)) throw new Error('Unknown terminal kind.');
+    const valid = process.platform === 'win32'
+      ? isWindowsTerminalKind(input.kind)
+      : ['chat', 'shell'].includes(input.kind);
+    if (!valid) throw new Error('Unknown terminal kind.');
   } else if (!/^[a-f0-9-]{36}$/.test(input.id || '')) throw new Error('Invalid terminal id.');
   if (action === 'write') text(input.data, 65536);
   if (action === 'resize' || action === 'create') for (const [key, max] of [['cols', 500], ['rows', 200]]) {
@@ -49,7 +63,7 @@ export function terminalInput(action, input) {
   return input;
 }
 export function updateInput(action, input) {
-  if (!['status', 'check', 'install', 'restart', 'dismiss', 'set-auto-check', 'open-release'].includes(action)) {
+  if (!['status', 'check', 'install', 'restart', 'dismiss', 'set-auto-check', 'open-release', 'open-store'].includes(action)) {
     throw new Error('Unknown update action.');
   }
   if (input === undefined) return {};

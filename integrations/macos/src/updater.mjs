@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { execFile as execFileCb } from 'node:child_process';
-import { createWriteStream, promises as fs } from 'node:fs';
+import { execFile as execFileCb, spawn } from 'node:child_process';
+import fsSync, { createWriteStream, promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -294,6 +294,99 @@ export async function assessMacosInstall({
   };
 }
 
+export async function assessWindowsInstall({
+  platform = process.platform,
+  isPackaged = false,
+  execPath = process.execPath,
+  windowsStore = false,
+  accessCheck = (target, mode) => fs.access(target, mode),
+  existsCheck = async target => Boolean(await fs.stat(target).then(st => st.isFile(), () => false)),
+} = {}) {
+  const dir = execPath ? path.dirname(execPath) : '';
+  const installDir = path.basename(dir).toLowerCase() === 'runtime' ? path.dirname(dir) : dir;
+  if (platform !== 'win32') {
+    return {
+      canAutoUpdate: false,
+      managedByStore: false,
+      installPath: installDir,
+      reason: 'In-app Windows updates are available only on Windows.',
+    };
+  }
+  if (windowsStore) {
+    return {
+      canAutoUpdate: false,
+      managedByStore: true,
+      installPath: installDir,
+      reason: 'Updates are delivered automatically by Microsoft Store.',
+    };
+  }
+  if (!isPackaged || !installDir) {
+    return {
+      canAutoUpdate: false,
+      managedByStore: false,
+      installPath: installDir,
+      reason: 'Running unpackaged from source. Download the verified installer or pull the latest source.',
+    };
+  }
+  try {
+    if (!await existsCheck(path.join(installDir, 'Onboarder.exe'))) {
+      throw new Error('Missing launcher helper');
+    }
+    await accessCheck(installDir, fsSync.constants.W_OK);
+  } catch {
+    return {
+      canAutoUpdate: false,
+      managedByStore: false,
+      installPath: installDir,
+      reason: 'Download the checksum-verified Windows installer and open it to update.',
+    };
+  }
+  return {
+    canAutoUpdate: true,
+    managedByStore: false,
+    installPath: installDir,
+    reason: undefined,
+  };
+}
+
+async function defaultVerifyWindowsInstaller(installerPath) {
+  const fh = await fs.open(installerPath, 'r');
+  try {
+    const header = Buffer.alloc(2);
+    const { bytesRead } = await fh.read(header, 0, 2, 0);
+    if (bytesRead < 2 || header[0] !== 0x4d || header[1] !== 0x5a) {
+      throw new Error('Downloaded file is not a valid Windows executable.');
+    }
+  } finally {
+    await fh.close();
+  }
+}
+
+function defaultLaunchWindowsUpdater({
+  installerPath,
+  expectedSha256,
+  installDir,
+  pendingDir,
+  waitPid = process.pid,
+}) {
+  const sourceHelper = path.join(installDir, 'Onboarder.exe');
+  fsSync.mkdirSync(pendingDir, { recursive: true });
+  const helperPath = path.join(pendingDir, 'onboarder-updater.exe');
+  fsSync.copyFileSync(sourceHelper, helperPath);
+  const child = spawn(helperPath, [
+    `--apply-update=${installerPath}`,
+    `--expected-sha256=${expectedSha256}`,
+    `--install-dir=${installDir}`,
+    `--wait-pid=${waitPid}`,
+  ], {
+    cwd: pendingDir,
+    detached: true,
+    windowsHide: true,
+    stdio: 'ignore',
+  });
+  child.unref();
+}
+
 async function fetchWithValidatedRedirects(
   fetchImpl,
   initialUrl,
@@ -425,6 +518,9 @@ export class DesktopUpdater {
     arch = process.arch,
     platform = process.platform,
     isPackaged = false,
+    windowsStore = false,
+    storeId = null,
+    deferWindowsLaunch = false,
     execPath = process.execPath,
     userDataDir,
     downloadsDir,
@@ -435,6 +531,10 @@ export class DesktopUpdater {
     extractZip = defaultExtractZip,
     inspectBundle = defaultInspectAppBundle,
     readTeamId = defaultReadTeamId,
+    verifyWindowsInstaller = defaultVerifyWindowsInstaller,
+    launchWindowsUpdater = defaultLaunchWindowsUpdater,
+    accessCheck,
+    existsCheck,
     openPath = async () => '',
     showItemInFolder = () => {},
     relaunchApp = () => {},
@@ -449,6 +549,9 @@ export class DesktopUpdater {
     this.arch = arch;
     this.platform = platform;
     this.isPackaged = isPackaged;
+    this.windowsStore = Boolean(windowsStore);
+    this.storeId = storeId || null;
+    this.deferWindowsLaunch = Boolean(deferWindowsLaunch);
     this.execPath = execPath;
     this.userDataDir = userDataDir;
     this.downloadsDir = downloadsDir || path.join(os.homedir(), 'Downloads');
@@ -461,6 +564,10 @@ export class DesktopUpdater {
     this.extractZip = extractZip;
     this.inspectBundle = inspectBundle;
     this.readTeamId = readTeamId;
+    this.verifyWindowsInstaller = verifyWindowsInstaller;
+    this.launchWindowsUpdater = launchWindowsUpdater;
+    this.accessCheck = accessCheck;
+    this.existsCheck = existsCheck;
     this.openPath = openPath;
     this.showItemInFolder = showItemInFolder;
     this.relaunchApp = relaunchApp;
@@ -473,10 +580,17 @@ export class DesktopUpdater {
     this.installingPromise = null;
     this.pendingRestart = false;
     this.pendingVersion = null;
+    this.pendingInstaller = null;
+    this.awaitingQuitForUpdate = false;
     this.downloadedInstallerPath = null;
     this.lastRelease = null;
     this.lastError = null;
     this.progress = null;
+  }
+
+  async sweepPendingUpdates() {
+    if (this.pendingRestart || !this.userDataDir) return;
+    await fs.rm(path.join(this.userDataDir, 'pending-update'), { recursive: true, force: true }).catch(() => {});
   }
 
   async _readRecord() {
@@ -493,33 +607,78 @@ export class DesktopUpdater {
   }
 
   async _assess() {
-    if (this.platform === 'win32') return {
-      canAutoUpdate: false, installPath: this.execPath,
-      reason: 'Download the checksum-verified Windows installer and open it to update.',
-    };
+    if (this.platform === 'win32') {
+      return assessWindowsInstall({
+        platform: this.platform,
+        isPackaged: this.isPackaged,
+        execPath: this.execPath,
+        windowsStore: this.windowsStore,
+        accessCheck: this.accessCheck,
+        existsCheck: this.existsCheck,
+      });
+    }
     return assessMacosInstall({
       platform: this.platform,
       isPackaged: this.isPackaged,
       execPath: this.execPath,
+      accessCheck: this.accessCheck,
     });
   }
 
   async _buildStatus(fromCache = false) {
     const record = await this._readRecord();
     const assessment = await this._assess();
+    if (this.windowsStore) {
+      return {
+        platform: 'windows-app',
+        currentVersion: this.currentVersion,
+        coreVersion: this.coreVersion,
+        arch: this.arch,
+        channel: 'release',
+        latestVersion: null,
+        updateAvailable: false,
+        updateReadyToRestart: false,
+        pendingVersion: null,
+        state: 'up-to-date',
+        canAutoUpdate: false,
+        canDownloadInstaller: false,
+        managedByStore: true,
+        storeProductId: this.storeId,
+        storeUrl: this.storeId ? `ms-windows-store://pdp/?ProductId=${this.storeId}` : 'ms-windows-store://downloadsandupdates',
+        installPath: assessment.installPath,
+        installReason: assessment.reason,
+        autoCheckEnabled: false,
+        checkDisabled: true,
+        optedOutByEnv: false,
+        checkedAt: null,
+        fromCache: true,
+        assetName: null,
+        assetSize: null,
+        assetSha256: null,
+        signedForDistribution: true,
+        releaseUrl: null,
+        releaseNotes: null,
+        publishedAt: null,
+        dismissedVersion: null,
+        viewedVersion: null,
+        downloadedInstallerPath: null,
+        error: undefined,
+      };
+    }
     const optedOutByEnv = isUpdateEnvOptedOut(this.env);
     const autoCheckEnabled = record.autoCheck !== false && !optedOutByEnv;
     const release = this.lastRelease || record.cachedRelease || null;
     const latestVersion = release?.version || null;
     const updateAvailable = Boolean(latestVersion && isUpdateAvailable(this.currentVersion, latestVersion));
+    const autoAsset = this.platform === 'win32' ? release?.dmgAsset : release?.zipAsset;
     const canInstallInPlace = Boolean(
       updateAvailable
       && assessment.canAutoUpdate
-      && release?.zipAsset
-      && (release.sumsUrl || release.zipAsset.digest),
+      && autoAsset
+      && (release.sumsUrl || autoAsset.digest),
     );
     const hasDownloadableAsset = Boolean(updateAvailable && (release?.dmgAsset || release?.zipAsset));
-    const preferredAsset = canInstallInPlace ? release?.zipAsset : (release?.dmgAsset || release?.zipAsset || null);
+    const preferredAsset = canInstallInPlace ? autoAsset : (release?.dmgAsset || release?.zipAsset || null);
 
     let state = 'up-to-date';
     if (this.pendingRestart) {
@@ -547,6 +706,9 @@ export class DesktopUpdater {
       state,
       canAutoUpdate: canInstallInPlace,
       canDownloadInstaller: hasDownloadableAsset,
+      managedByStore: false,
+      storeProductId: null,
+      storeUrl: null,
       installPath: assessment.installPath,
       installReason: assessment.reason,
       autoCheckEnabled: record.autoCheck !== false,
@@ -584,6 +746,9 @@ export class DesktopUpdater {
   }
 
   async startupCheck() {
+    if (this.windowsStore) {
+      return this._buildStatus(true);
+    }
     const record = await this._readRecord();
     if (record.autoCheck === false || isUpdateEnvOptedOut(this.env)) {
       return this._buildStatus(true);
@@ -597,6 +762,9 @@ export class DesktopUpdater {
   }
 
   async checkForUpdates({ force = false, background = false } = {}) {
+    if (this.windowsStore) {
+      return this._buildStatus(true);
+    }
     if (this.checkingPromise) return this.checkingPromise;
     const record = await this._readRecord();
     if (!force && (record.autoCheck === false || isUpdateEnvOptedOut(this.env))) {
@@ -790,6 +958,9 @@ export class DesktopUpdater {
   }
 
   async installUpdate({ mode = 'auto' } = {}) {
+    if (this.windowsStore) {
+      throw new Error('Updates for Microsoft Store installations are managed by Microsoft Store.');
+    }
     if (this.pendingRestart) {
       return this._emitStatus(false);
     }
@@ -806,7 +977,47 @@ export class DesktopUpdater {
           throw new Error(`Onboarder ${this.currentVersion} is already up to date.`);
         }
         const assessment = await this._assess();
-        const useInPlace = mode !== 'dmg'
+        const useWindowsInPlace = this.platform === 'win32'
+          && mode !== 'dmg'
+          && assessment.canAutoUpdate
+          && Boolean(release.dmgAsset)
+          && Boolean(release.sumsUrl || release.dmgAsset?.digest);
+
+        if (useWindowsInPlace && release.dmgAsset) {
+          const expectedSha = await this._expectedSha256(release, release.dmgAsset);
+          if (!expectedSha) {
+            throw new Error('Release is missing a SHA-256 checksum for automatic update.');
+          }
+          const pendingDir = path.join(this.userDataDir || os.tmpdir(), 'pending-update');
+          await fs.mkdir(pendingDir, { recursive: true, mode: 0o700 });
+          const installerPath = path.join(pendingDir, path.basename(release.dmgAsset.name));
+          await fs.rm(installerPath, { force: true }).catch(() => {});
+          await this._downloadAndVerify(release.dmgAsset, expectedSha, installerPath);
+          this._emitProgress({
+            phase: 'verifying',
+            percent: null,
+            message: 'Verifying Windows installer…',
+          });
+          await this.verifyWindowsInstaller(installerPath, release.version);
+          this.pendingInstaller = {
+            installerPath,
+            expectedSha256: expectedSha,
+            installDir: assessment.installPath,
+            version: release.version,
+          };
+          this.pendingRestart = true;
+          this.pendingVersion = release.version;
+          this.downloadedInstallerPath = null;
+          this._emitProgress({
+            phase: 'complete',
+            percent: 100,
+            message: `Updated to Onboarder v${release.version}. Restart to finish applying the update.`,
+          });
+          return this._emitStatus(false);
+        }
+
+        const useInPlace = this.platform !== 'win32'
+          && mode !== 'dmg'
           && assessment.canAutoUpdate
           && Boolean(release.zipAsset)
           && Boolean(release.sumsUrl || release.zipAsset?.digest);
@@ -912,7 +1123,38 @@ export class DesktopUpdater {
     if (!this.pendingRestart) {
       throw new Error('No installed update is awaiting restart.');
     }
+    if (this.platform === 'win32' && this.pendingInstaller) {
+      if (this.deferWindowsLaunch) {
+        this.awaitingQuitForUpdate = true;
+        this.quitApp();
+        return;
+      }
+      this.launchWindowsUpdater({
+        ...this.pendingInstaller,
+        pendingDir: path.dirname(this.pendingInstaller.installerPath),
+        waitPid: process.pid,
+      });
+      this.pendingInstaller = null;
+      this.quitApp();
+      return;
+    }
     this.relaunchApp();
     this.quitApp();
+  }
+
+  cancelPendingRestartLaunch() {
+    this.awaitingQuitForUpdate = false;
+  }
+
+  flushPendingWindowsUpdate() {
+    if (this.platform !== 'win32' || !this.pendingInstaller || !this.awaitingQuitForUpdate) return false;
+    this.awaitingQuitForUpdate = false;
+    this.launchWindowsUpdater({
+      ...this.pendingInstaller,
+      pendingDir: path.dirname(this.pendingInstaller.installerPath),
+      waitPid: process.pid,
+    });
+    this.pendingInstaller = null;
+    return true;
   }
 }

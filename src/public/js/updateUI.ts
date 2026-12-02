@@ -150,6 +150,18 @@ export function summarizeDesktopUpdateView(
       bannerText: '',
     };
   }
+  if (status?.managedByStore) {
+    return {
+      badgeText: 'Microsoft Store',
+      badgeTone: 'ok',
+      buttonLabel: `${system} v${status.currentVersion}`,
+      buttonTitle: `Onboarder for ${system} v${status.currentVersion} — updates are delivered by Microsoft Store`,
+      dotClass: 'update-dot is-current',
+      bannerVisible: false,
+      bannerTitle: '',
+      bannerText: '',
+    };
+  }
   if (status?.updateReadyToRestart && status.pendingVersion) {
     return {
       badgeText: `Restart for v${status.pendingVersion}`,
@@ -159,7 +171,7 @@ export function summarizeDesktopUpdateView(
       dotClass: 'update-dot is-available',
       bannerVisible: true,
       bannerTitle: `Onboarder v${status.pendingVersion} is ready`,
-      bannerText: 'Restart Onboarder for Mac to finish applying the update.',
+      bannerText: `Restart Onboarder for ${system} to finish applying the update.`,
     };
   }
   if (!status) {
@@ -323,10 +335,14 @@ export function createUpdateDrawer(options?: Record<string, any>) {
   document.addEventListener('close', presentUpdate, true);
 
   if (host) {
-    dom.updateDrawerNote.textContent = host.platform === 'win32' ? 'Check GitHub Releases for Windows installers. Open the verified installer to update.' : 'Check GitHub Releases for new Onboarder for Mac versions, verify checksums and code signatures, and install updates in place.';
+    dom.updateDrawerNote.textContent = host.platform === 'win32'
+      ? 'Check GitHub Releases for Windows updates, verify SHA-256 checksums, and update automatically on restart.'
+      : 'Check GitHub Releases for new Onboarder for Mac versions, verify checksums and code signatures, and install updates in place.';
     dom.updateMethodLabel.textContent = 'Distribution';
     dom.updateRuntimeLabel.textContent = 'Platform';
-    dom.updatePrivacyNote.textContent = host.platform === 'win32' ? 'Windows installers are checked against the published SHA-256 before saving.' : 'Only reads public release metadata from github.com. Downloads are SHA-256 and code-signature verified before installation.';
+    dom.updatePrivacyNote.textContent = host.platform === 'win32'
+      ? 'Only reads public release metadata from github.com. Windows installers are verified against SHA-256 before applying.'
+      : 'Only reads public release metadata from github.com. Downloads are SHA-256 and code-signature verified before installation.';
   }
 
   function setNotice(text: string, cls = '') {
@@ -369,9 +385,41 @@ export function createUpdateDrawer(options?: Record<string, any>) {
 
     if (!desktopStatus) return;
 
+    if (desktopStatus.managedByStore) {
+      dom.updateDrawerNote.textContent = 'Installed from Microsoft Store. Windows manages downloads and background updates automatically.';
+      dom.updatePrivacyNote.textContent = 'Store updates are delivered and verified directly by Microsoft Store.';
+      dom.updateCurrentVer.textContent = `Windows v${desktopStatus.currentVersion}`;
+      dom.updateLatestVer.textContent = 'Managed by Store';
+      dom.updateMethod.textContent = 'Microsoft Store';
+      dom.updateNodeInfo.textContent = `${desktopStatus.arch} · core v${desktopStatus.coreVersion}`;
+      dom.updateCheckedAt.textContent = '';
+      dom.updateAutoCheck.checked = true;
+      dom.updateAutoCheck.disabled = true;
+      dom.updateCheckBtn.hidden = true;
+      dom.updateInstallBtn.hidden = true;
+      dom.updateRestartBtn.hidden = true;
+      dom.updateManualBox.hidden = true;
+      dom.updateNotesWrap.hidden = true;
+      dom.updateLinks.hidden = false;
+      dom.updateReleaseLink.href = '#';
+      dom.updateReleaseLink.textContent = 'Open in Microsoft Store ↗';
+      dom.updateReleaseLink.hidden = false;
+      dom.updateReleaseLink.onclick = (event: MouseEvent) => {
+        event.preventDefault();
+        void host?.update('open-store').catch((err) => setNotice(err instanceof Error ? err.message : String(err), 'err'));
+      };
+      dom.updateNpmLink.hidden = true;
+      setNotice('Updates are delivered automatically by Microsoft Store.', 'ok');
+      return;
+    }
+
+    dom.updateCheckBtn.hidden = false;
+    dom.updateReleaseLink.onclick = null;
     dom.updateCurrentVer.textContent = `${host?.platform === 'win32' ? 'Windows' : 'Mac'} v${desktopStatus.currentVersion}`;
     dom.updateLatestVer.textContent = desktopStatus.latestVersion ? `v${desktopStatus.latestVersion}` : 'unavailable';
-    const buildKind = desktopStatus.signedForDistribution ? 'Signed .app' : 'Preview build';
+    const buildKind = desktopStatus.signedForDistribution
+      ? (host?.platform === 'win32' ? 'Signed .exe' : 'Signed .app')
+      : 'Preview build';
     const sizeText = formatBytes(desktopStatus.assetSize);
     dom.updateMethod.textContent = sizeText ? `${buildKind} · ${sizeText}` : buildKind;
     dom.updateNodeInfo.textContent = `${desktopStatus.arch} · core v${desktopStatus.coreVersion}`;

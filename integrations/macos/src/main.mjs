@@ -12,12 +12,20 @@ import { BackendClient } from './backendClient.mjs';
 import { DesktopUpdater, GITHUB_RELEASES_PAGE } from './updater.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+const isWin = process.platform === 'win32';
 const resources = app.isPackaged ? path.join(process.resourcesPath, 'workspace') : path.resolve(here, '../dist/stage');
 const windows = new Map(), pendingOpen = []; let store, temporaryProjects, updater, latestUpdateStatus = null, relaunchOnQuit = false, quitting = false, quitPending = false;
+if (isWin) app.setAppUserModelId('io.github.amitpandey88.onboarder.windows');
 if (process.env.ONBOARDER_DESKTOP_TEST_HOME) app.setPath('userData', path.resolve(process.env.ONBOARDER_DESKTOP_TEST_HOME));
 protocol.registerSchemesAsPrivileged([{ scheme: 'onboarder', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true, codeCache: true } }]);
 const hasInstanceLock = app.requestSingleInstanceLock();
 if (!hasInstanceLock) app.quit();
+
+function themeColors(dark) {
+  return dark
+    ? { background: '#211e19', symbol: '#ece7db' }
+    : { background: '#f7f4ed', symbol: '#2a2721' };
+}
 
 function environment() {
   const env = { ...process.env };
@@ -54,8 +62,16 @@ async function createWindow(root = null, options = {}) {
   const partition = 'persist:onboarder-' + createHash('sha256').update(root || 'welcome').digest('hex').slice(0, 24);
   const ses = session.fromPartition(partition);
   const saved = (await store.read('windows'))[root || 'welcome'];
+  const palette = themeColors(nativeTheme.shouldUseDarkColors);
   const window = new BrowserWindow({ width: saved?.width >= 800 && saved.width <= 3000 ? saved.width : 1440, height: saved?.height >= 600 && saved.height <= 2000 ? saved.height : 920, minWidth: 800, minHeight: 600,
-    title: root ? `${path.basename(root)} — Onboarder` : 'Onboarder', titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default', backgroundColor: '#f7f4ed', show: false,
+    title: root ? `${path.basename(root)} — Onboarder` : 'Onboarder',
+    titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'hidden',
+    ...(isWin ? {
+      autoHideMenuBar: true,
+      titleBarOverlay: { color: palette.background, symbolColor: palette.symbol, height: 59 },
+    } : {}),
+    backgroundColor: palette.background,
+    show: false,
     webPreferences: { session: ses, preload: path.join(here, 'preload.cjs'), nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true, spellcheck: false, webviewTag: false, safeDialogs: true },
   });
   const contentsId = window.webContents.id;
@@ -152,7 +168,23 @@ register('update', async (_record, actionName, input) => {
     await shell.openExternal(externalURL(status.releaseUrl || GITHUB_RELEASES_PAGE));
     return status;
   }
+  if (actionName === 'open-store') {
+    const status = await updater.getStatus();
+    const target = status.storeUrl || 'ms-windows-store://downloadsandupdates';
+    if (target.startsWith('ms-windows-store://')) await shell.openExternal(target);
+    return status;
+  }
   throw new Error('Unknown update action.');
+});
+ipcMain.on('desktop:window-theme', (event, theme) => {
+  if (!trustedSender(event) || (theme !== 'dark' && theme !== 'light')) return;
+  const record = windows.get(event.sender.id);
+  if (!record || record.window.isDestroyed()) return;
+  const palette = themeColors(theme === 'dark');
+  record.window.setBackgroundColor(palette.background);
+  if (isWin && typeof record.window.setTitleBarOverlay === 'function') {
+    record.window.setTitleBarOverlay({ color: palette.background, symbolColor: palette.symbol, height: 59 });
+  }
 });
 register('clone', async (record, url, options = {}) => {
   text(url);
@@ -256,21 +288,33 @@ async function reloadWorkspace() {
   record.backend?.stop(); record.backend = null; record.terminals.clear(); record.window.webContents.reload();
 }
 function updateMenu() {
-  const appUpdateItem = latestUpdateStatus?.updateReadyToRestart
-    ? { label: `Restart to Update (v${latestUpdateStatus.pendingVersion})…`, click: () => { if (updater) updater.restartApp(); } }
-    : latestUpdateStatus?.updateAvailable && latestUpdateStatus.latestVersion
-      ? { label: `Update Available (v${latestUpdateStatus.latestVersion})…`, click: () => { void triggerMenuUpdateCheck().catch(showError); } }
-      : { label: 'Check for Updates…', click: () => { void triggerMenuUpdateCheck().catch(showError); } };
+  const appUpdateItem = latestUpdateStatus?.managedByStore
+    ? { label: 'Managed by Microsoft Store', enabled: false }
+    : latestUpdateStatus?.updateReadyToRestart
+      ? { label: `Restart to Update (v${latestUpdateStatus.pendingVersion})…`, click: () => { if (updater) updater.restartApp(); } }
+      : latestUpdateStatus?.updateAvailable && latestUpdateStatus.latestVersion
+        ? { label: `Update Available (v${latestUpdateStatus.latestVersion})…`, click: () => { void triggerMenuUpdateCheck().catch(showError); } }
+        : { label: 'Check for Updates…', click: () => { void triggerMenuUpdateCheck().catch(showError); } };
+  if (isWin) {
+    Menu.setApplicationMenu(Menu.buildFromTemplate([
+      { label: 'File', submenu: [{ label: 'Open Project…', accelerator: 'Ctrl+O', click: () => chooseProject(focused()).catch(showError) }, { label: 'Project Home', accelerator: 'Ctrl+Shift+N', click: () => createWindow().catch(showError) }, { role: 'recentDocuments', submenu: [{ role: 'clearRecentDocuments' }] }, { label: 'Show in File Explorer', click: () => { const r = focused(); if (r?.root) shell.showItemInFolder(r.root); } }, { type: 'separator' }, { label: 'Settings…', accelerator: 'Ctrl+,', click: () => action('settings') }, { type: 'separator' }, { role: 'close' }, { role: 'quit', label: 'Exit' }] },
+      { label: 'Edit', submenu: [{ role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }] },
+      { label: 'View', submenu: [{ label: 'Search', accelerator: 'Ctrl+K', click: () => action('search') }, { label: 'Toggle Terminal', accelerator: 'Ctrl+`', click: () => action('terminal') }, { type: 'separator' }, { id: 'reload-workspace', label: 'Reload Workspace', accelerator: 'Ctrl+R', click: () => reloadWorkspace().catch(showError) }, { role: 'togglefullscreen' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, ...(!app.isPackaged ? [{ role: 'toggleDevTools' }] : [])] },
+      { label: 'Window', submenu: [{ role: 'minimize' }, { role: 'close' }] },
+      { label: 'Help', submenu: [{ label: 'About Onboarder', click: () => action('about-onboarder') }, appUpdateItem, { type: 'separator' }, { label: 'Releases on GitHub', click: () => shell.openExternal(GITHUB_RELEASES_PAGE) }, { label: 'Documentation', click: () => shell.openExternal('https://github.com/Amitpandey88/onboarder#readme') }] },
+    ]));
+    return;
+  }
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: 'Onboarder', submenu: [{ label: 'About Onboarder', click: () => action('about-onboarder') }, appUpdateItem, { type: 'separator' }, { label: 'Settings…', accelerator: 'CmdOrCtrl+,', click: () => action('settings') }, { type: 'separator' }, { role: 'services' }, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { role: 'quit' }] },
-    { label: 'File', submenu: [{ label: 'Open Project…', accelerator: 'CmdOrCtrl+O', click: () => chooseProject(focused()).catch(showError) }, { label: 'Project Home', accelerator: 'CmdOrCtrl+Shift+N', click: () => createWindow().catch(showError) }, { role: 'recentDocuments', submenu: [{ role: 'clearRecentDocuments' }] }, { label: process.platform === 'win32' ? 'Show in File Explorer' : 'Reveal Project in Finder', click: () => { const r = focused(); if (r?.root) shell.showItemInFolder(r.root); } }, { type: 'separator' }, { role: 'close' }] },
+    { label: 'File', submenu: [{ label: 'Open Project…', accelerator: 'CmdOrCtrl+O', click: () => chooseProject(focused()).catch(showError) }, { label: 'Project Home', accelerator: 'CmdOrCtrl+Shift+N', click: () => createWindow().catch(showError) }, { role: 'recentDocuments', submenu: [{ role: 'clearRecentDocuments' }] }, { label: 'Reveal Project in Finder', click: () => { const r = focused(); if (r?.root) shell.showItemInFolder(r.root); } }, { type: 'separator' }, { role: 'close' }] },
     { role: 'editMenu' },
     { label: 'View', submenu: [{ label: 'Search', accelerator: 'CmdOrCtrl+K', click: () => action('search') }, { label: 'Toggle Terminal', accelerator: 'Ctrl+`', click: () => action('terminal') }, { type: 'separator' }, { id: 'reload-workspace', label: 'Reload Workspace', accelerator: 'CmdOrCtrl+R', click: () => reloadWorkspace().catch(showError) }, { role: 'togglefullscreen' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, ...(!app.isPackaged ? [{ role: 'toggleDevTools' }] : [])] },
     { role: 'windowMenu' }, { role: 'help', submenu: [{ label: 'Check for Updates…', click: () => { void triggerMenuUpdateCheck().catch(showError); } }, { label: 'Releases on GitHub', click: () => shell.openExternal(GITHUB_RELEASES_PAGE) }, { label: 'Documentation', click: () => shell.openExternal('https://github.com/Amitpandey88/onboarder#readme') }] },
   ]));
 }
 function showError(error) { dialog.showErrorBox('Onboarder', error.message || 'The project could not be opened.'); }
-app.on('second-instance', (_event, argv) => { const requested = argv.find(arg => arg.startsWith('--project='))?.slice(10); if (requested) void createWindow(requested).catch(showError); else { const r = focused(); r?.window.show(); r?.window.focus(); } });
+app.on('second-instance', (_event, argv) => { const requested = argv.find(arg => arg.startsWith('--project='))?.slice(10); if (requested) void createWindow(requested).catch(showError); else { const r = focused(); if (r?.window && !r.window.isDestroyed()) { if (r.window.isMinimized()) r.window.restore(); r.window.show(); r.window.focus(); } } });
 app.on('open-file', (event, selected) => { event.preventDefault(); if (!store) pendingOpen.push(selected); else void createWindow(selected).catch(showError); });
 app.on('activate', () => { if (!windows.size && store) void createWindow().catch(showError); });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
@@ -281,12 +325,14 @@ app.on('before-quit', event => {
     const active = [...windows.values()].some(record => record.backend?.active || record.cloneOperation || record.pendingTemps.size || record.terminals.size || record.temporaryRoot);
     if (active) {
       const { response } = await dialog.showMessageBox({ type: 'question', message: 'Quit Onboarder?', detail: 'All terminals and operations will stop. Temporary checkouts and their local changes will be removed.', buttons: ['Keep working', 'Quit'], cancelId: 0, defaultId: 0 });
-      if (response !== 1) { quitPending = false; relaunchOnQuit = false; return; }
+      if (response !== 1) { quitPending = false; relaunchOnQuit = false; updater?.cancelPendingRestartLaunch(); return; }
     }
     for (const record of windows.values()) record.allowClose = true;
     telegramService.backend?.stop();
-    await Promise.all([...windows.values()].map(disposeRecord)); if (relaunchOnQuit) { relaunchOnQuit = false; app.relaunch(); } quitting = true; app.quit();
-  })().catch(error => { quitPending = false; relaunchOnQuit = false; showError(error); });
+    await Promise.all([...windows.values()].map(disposeRecord));
+    updater?.flushPendingWindowsUpdate();
+    if (relaunchOnQuit) { relaunchOnQuit = false; app.relaunch(); } quitting = true; app.quit();
+  })().catch(error => { quitPending = false; relaunchOnQuit = false; updater?.cancelPendingRestartLaunch(); showError(error); });
 });
 app.whenReady().then(async () => {
 if (!hasInstanceLock) return;
@@ -294,6 +340,8 @@ store = new DesktopStore(app.getPath('userData'), safeStorage);
 if ('liquidGlass' in await store.read('preferences')) await store.update('preferences', value => { delete value.liquidGlass; return value; });
 let coreVersion = '1.5.0';
 try { coreVersion = JSON.parse(await fs.readFile(path.join(resources, 'core/package.json'), 'utf8')).version || coreVersion; } catch {}
+let storeId = null;
+try { storeId = JSON.parse(await fs.readFile(path.join(resources, 'build-info.json'), 'utf8'))?.store?.storeId || null; } catch {}
 updater = new DesktopUpdater({
   store,
   currentVersion: app.getVersion(),
@@ -301,6 +349,9 @@ updater = new DesktopUpdater({
   arch: process.arch,
   platform: process.platform,
   isPackaged: app.isPackaged,
+  windowsStore: Boolean(process.windowsStore),
+  storeId,
+  deferWindowsLaunch: true,
   execPath: process.execPath,
   userDataDir: app.getPath('userData'),
   downloadsDir: process.env.ONBOARDER_DESKTOP_TEST_HOME ? path.join(path.resolve(process.env.ONBOARDER_DESKTOP_TEST_HOME), 'Downloads') : app.getPath('downloads'),
@@ -317,18 +368,29 @@ updater = new DesktopUpdater({
     }
   },
 });
+await updater.sweepPendingUpdates();
 latestUpdateStatus = await updater.getStatus().catch(() => null);
 temporaryProjects = new TemporaryProjects(path.join(app.getPath('userData'), 'temporary-projects'));
 await temporaryProjects.sweep();
 nativeTheme.on('updated', () => { void refreshAppearance(); });
 if (process.platform === 'darwin') systemPreferences.subscribeWorkspaceNotification('NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification', () => { void refreshAppearance(); });
+if (isWin && app.isPackaged && !process.env.ONBOARDER_DESKTOP_TEST_HOME) {
+  try {
+    app.setUserTasks([
+      { program: process.execPath, arguments: '', iconPath: process.execPath, iconIndex: 0, title: 'Project Home', description: 'Open the Onboarder project launcher' },
+    ]);
+  } catch {}
+}
 app.setAboutPanelOptions({ applicationName: 'Onboarder', applicationVersion: app.getVersion(), version: `Desktop preview · core ${coreVersion}`, copyright: 'MIT licensed · Amit Pandey', website: 'https://onboarder.amit.codes/' });
 updateMenu();
-void backend(telegramService).catch(() => {});
+const telegramConfigFile = path.join(app.getPath('userData'), 'desktop-server.json.telegram.json');
+if (await fs.stat(telegramConfigFile).then(() => true, () => false)) {
+  void backend(telegramService).catch(() => {});
+}
 const requestedRoot = process.argv.find(arg => arg.startsWith('--project='))?.slice(10);
 if (pendingOpen.length) for (const selected of pendingOpen.splice(0)) await createWindow(selected).catch(showError);
 else await createWindow(requestedRoot || null).catch(showError);
-if (!process.env.ONBOARDER_DESKTOP_TEST_HOME || process.env.ONBOARDER_DESKTOP_UPDATE_API_URL) {
+if (!process.windowsStore && (!process.env.ONBOARDER_DESKTOP_TEST_HOME || process.env.ONBOARDER_DESKTOP_UPDATE_API_URL)) {
   setTimeout(() => { void updater.startupCheck().catch(() => {}); }, 1500).unref();
 }
 }).catch(showError);

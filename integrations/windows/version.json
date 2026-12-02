@@ -1,0 +1,15 @@
+{
+  "version": "0.2.0",
+  "channel": "preview",
+  "productName": "Onboarder",
+  "publisher": "Amit Pandey",
+  "appId": "io.github.amitpandey88.onboarder.windows",
+  "website": "https://onboarder.amit.codes/",
+  "releasesUrl": "https://github.com/Amitpandey88/onboarder/releases",
+  "store": {
+    "storeId": "9N0000000000",
+    "identityName": "AmitPandey.OnboarderPreview",
+    "publisher": "CN=Amit Pandey",
+    "publisherDisplayName": "Amit Pandey"
+  }
+}

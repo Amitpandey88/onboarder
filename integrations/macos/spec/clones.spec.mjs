@@ -26,7 +26,7 @@ test('managed temporary projects are removed while unknown directories and symli
     assert.ok((await fs.lstat(impostor)).isSymbolicLink()); assert.ok((await fs.stat(malformed)).isDirectory());
   } finally { await fs.rm(dir, { recursive: true, force: true }); }
 });
-test('real process progress, cancellation and destination protection use private staging', async () => {
+test('real process progress, cancellation and destination protection use private staging', { skip: process.platform === 'win32' }, async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'onboarder-clone-progress-'));
   try {
     const bin = path.join(dir, 'bin'); await fs.mkdir(bin);

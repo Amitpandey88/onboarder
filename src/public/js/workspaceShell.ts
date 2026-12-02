@@ -241,6 +241,12 @@ export function initWorkspaceShell(openProject: (path: string) => void) {
     });
     document.body.dataset.platform = host.platform || 'darwin';
     document.body.dataset.desktop = 'true'; el('nativeOpenBtn').hidden = false; el('pathInput').closest('section')!.querySelector('.load-card-note')!.textContent = 'Work directly in a folder on your computer. Nothing is copied.';
+    const syncWindowTheme = () => {
+      const active = document.documentElement.dataset.theme;
+      if (active === 'dark' || active === 'light') host.setWindowTheme?.(active);
+    };
+    syncWindowTheme();
+    new window.MutationObserver(syncWindowTheme).observe(document.documentElement, { attributeFilter: ['data-theme'] });
     el('cloneStorage').hidden = false;
     el('nativeOpenBtn').addEventListener('click', () => { busy('Opening a project…', 'Choose a folder in the dialog.'); void host.openProject().catch(error).finally(idle); });
     document.addEventListener('dragover', event => { if (event.dataTransfer?.types.includes('Files')) { event.preventDefault(); el('homeDropzone').classList.add('is-dragging'); } });
@@ -287,6 +293,9 @@ export function initWorkspaceShell(openProject: (path: string) => void) {
         document.dispatchEvent(new CustomEvent('workspace-browser-folder', { detail: handle }));
       }).catch(error);
     });
+  }
+  if (host?.platform === 'win32' || (!host && !/Mac|iPhone|iPad|iPod/i.test(navigator.platform))) {
+    for (const hint of document.querySelectorAll('.search-key-hint')) hint.textContent = 'Ctrl+K';
   }
   return {
     busy, idle, progress, revealActiveTab,

@@ -31,15 +31,19 @@ export async function cloneRepository({ url, destination, operationId = randomUU
   const terminate = signal => {
     if (!child?.pid || child.exitCode !== null) return;
     if (process.platform === 'win32') {
-      spawn(path.join(process.env.SystemRoot, 'System32/taskkill.exe'), ['/pid', String(child.pid), '/t', '/f'],
+      const systemRoot = env.SystemRoot || process.env.SystemRoot || 'C:\\Windows';
+      spawn(path.join(systemRoot, 'System32/taskkill.exe'), ['/pid', String(child.pid), '/t', '/f'],
         { windowsHide: true, stdio: 'ignore' }).once('error', () => child.kill());
     } else { try { process.kill(-child.pid, signal); } catch {} }
   };
   const stop = () => { cancelled = true; terminate('SIGTERM'); };
+  const gitEnv = process.platform === 'win32'
+    ? { ...env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never' }
+    : { ...env, GIT_TERMINAL_PROMPT: '0', GIT_ASKPASS: '/usr/bin/false', SSH_ASKPASS: '/usr/bin/false' };
   try {
     emit({ type: 'clone-progress', operationId, phase: 'Connecting to repository', percent: null, detail: 'Contacting Git and checking access…' });
     await new Promise((resolve, reject) => {
-      child = spawn('git', ['-c', 'core.hooksPath=/dev/null', 'clone', '--progress', '--filter=blob:none', '--single-branch', '--', url, checkout], { windowsHide: true, detached: process.platform !== 'win32', stdio: ['ignore', 'ignore', 'pipe'], env: { ...env, GIT_TERMINAL_PROMPT: '0', GIT_ASKPASS: '/usr/bin/false', SSH_ASKPASS: '/usr/bin/false' } });
+      child = spawn('git', ['-c', 'core.hooksPath=/dev/null', 'clone', '--progress', '--filter=blob:none', '--single-branch', '--', url, checkout], { windowsHide: true, detached: process.platform !== 'win32', stdio: ['ignore', 'ignore', 'pipe'], env: gitEnv });
       jobs.add(child); operations.set(operationId, stop); emit({ type: 'activity', active: true });
       let remaining = '', highest = 0, timedOut = false;
       child.stderr.on('data', chunk => {

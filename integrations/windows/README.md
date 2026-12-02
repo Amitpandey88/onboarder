@@ -1,51 +1,38 @@
 # Onboarder for Windows
 
-The x64 preview installs per user. Download the Windows artifact from the successful
-**Windows desktop preview** GitHub Actions run, extract it, and open
-**Onboarder-0.1.0-DEVELOPMENT-x64.exe**. The archive includes SHA256SUMS. In
-PowerShell, use `Get-FileHash .\Onboarder-0.1.0-DEVELOPMENT-x64.exe` to
-compare the installer with that file. This test installer is unsigned.
+The Windows desktop package (`Onboarder-0.2.0-DEVELOPMENT-x64.exe`, with an optional `arm64` build) installs per user without administrator privileges (`%LOCALAPPDATA%\Programs\Onboarder`). Download the Windows artifact from the **Windows desktop preview** GitHub Actions workflow, extract it, and run **Onboarder-0.2.0-DEVELOPMENT-x64.exe**. Each build includes `SHA256SUMS`, `BUILD-STATUS.json`, and a CycloneDX `sbom.json`. In PowerShell, verify the installer before running it:
 
-## Using the preview
+```powershell
+Get-FileHash .\Onboarder-0.2.0-DEVELOPMENT-x64.exe
+```
 
-- Open **Onboarder** from Start. Open a folder, drop a project, reopen a recent
-  project, try the bundled demo, or clone a repository. Each project has a
-  separate window and private service.
-- Press **Ctrl+backtick** in an open project. Choose **PowerShell**, **Command
-  Prompt**, or **Git Bash**, then **+ Shell**. **+ Chat** runs Onboarder Chat.
-  Opening the panel starts the last selected shell. Hiding the panel retains
-  running tabs. Closing the project prompts before stopping them.
-- The PowerShell profile prefers a standard PowerShell 7 installation and falls
-  back to Windows PowerShell. The Command Prompt profile uses the system
-  cmd.exe. Git Bash uses the standard system or per-user Git for Windows
-  installation. Git operations, GitHub CLI sign-in, external analyzers and
-  live AI integrations have the same external requirements as on macOS.
-- The integrated shells include bundled Node, npm, and the Rust-backed
-  `onboarder` and `codebase-onboarder` commands. External terminals can call
-  `%LOCALAPPDATA%\Programs\Onboarder\runtime\resources\workspace\desktop-bin\onboarder.exe`.
-- Open **Onboarder Web** from Start to open the standalone browser workspace.
-  The console owns a newly started server. The first launch defaults to a
-  loopback listener. Existing standalone server settings apply. The browser
-  has its own settings and does not expose desktop terminal controls.
-- Settings includes appearance, sidebar placement, AI connections, Telegram
-  and updates. Remembered provider keys use Electron's Windows encrypted
-  storage. Update discovery selects Windows-specific release assets. A newer
-  installer can be downloaded, checksum verified and revealed in Explorer for
-  installation.
+Unsigned development installers trigger Windows SmartScreen prompts until Authenticode code signing or Microsoft Store submission completes. All Rust binaries link the MSVC C runtime statically (`+crt-static`), embed application manifests, icons, and `VERSIONINFO` metadata, and are scanned with Windows Defender (`MpCmdRun.exe`) in CI.
 
-## Windows port plan and architecture
+## Installer & Distribution Channels
 
-| Area | Implementation | Acceptance check |
+- **Direct `.exe` installer (Primary channel)**: Built with Inno Setup `WizardStyle=modern dynamic` (light/dark artwork and MIT license screen), per-user install under `%LOCALAPPDATA%\Programs\Onboarder`, optional Desktop shortcut, **Add `onboarder` CLI to my user PATH**, **Open with Onboarder** File Explorer folder context menus, Start Menu **Onboarder Web** shortcut, and an optional uninstall prompt to clean `%APPDATA%\Onboarder` / `%LOCALAPPDATA%\Onboarder`.
+- **In-app auto-update (`.exe` installs)**: Settings checks GitHub Releases for Windows installers matching the current architecture (`x64` or `arm64`), downloads and SHA-256 verifies the installer, and hands off a silent zero-lock upgrade to `Onboarder.exe --apply-update` upon quitting.
+- **Microsoft Store (`MSIX` channel)**: Packaged via `msix.mjs` (`makeappx.exe`) with `runFullTrust` and a console `AppExecutionAlias` (`onboarder.exe` / `codebase-onboarder.exe`). When running inside a Store container (`process.windowsStore`), in-app `.exe` self-updates are automatically disabled in favor of Store updates (Policy 10.8 compliance). Replace the placeholder Store identity values in `integrations/windows/version.json` with Partner Center values before Store submission.
+
+## Using Onboarder on Windows
+
+- **Desktop Workspace**: Launch **Onboarder** from Start or right-click any folder (**Open with Onboarder**). Open a local folder, drag and drop a repository, reopen a recent workspace, try the bundled demo, or clone a repository. Each workspace runs in an isolated window and private localhost backend service.
+- **Native Windows Chrome**: Uses `titleBarOverlay` synced dynamically with light (`#f7f4ed`) and dark (`#211e19`) surfaces, Snap Layouts, Windows Jump List recent tasks, and minimized-window restore.
+- **Integrated Terminal (`Ctrl+` `` ` ``)**:
+  - Dynamically discovers installed shells: **PowerShell 7** (`pwsh`), **Windows PowerShell 5.1**, **Command Prompt** (`cmd`), **Git Bash** (`CHERE_INVOKING=1 --login -i`), **Developer PowerShell** (when Visual Studio is installed), and installed **WSL** distributions (`wsl:<distro>`).
+  - Supports in-terminal search (`Ctrl+Shift+F`), clickable web URLs and `file:line` references (opening directly in the Code viewer), `Ctrl+Shift+C` / `Ctrl+Shift+V` plus smart `Ctrl+C` (copies when text is selected), right-click copy/paste, tab Clear / Restart controls, and launching the active shell externally in **Windows Terminal** (`wt.exe`).
+  - Backed by a per-tab Rust ConPTY worker (`terminal.exe`) inside a Windows Job Object (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`) so descendant processes exit cleanly when a tab closes.
+- **CLI & Web Mode**:
+  - `onboarder.exe` and `codebase-onboarder.exe` strip conflicting Electron environment variables and forward Unicode arguments cleanly to the bundled workspace CLI.
+  - **Onboarder Web** (`onboarder-web.exe`) runs console-free with a system tray icon (Open Browser, Copy URL, Quit), single-instance mutex, and direct browser launch.
+- **Settings**: Includes theme/appearance, sidebar placement, encrypted AI provider keys (`safeStorage`), lazy Telegram bot connection, and channel-aware update controls.
+
+## Architecture Overview
+
+| Area | Implementation | Verification Scope |
 | --- | --- | --- |
-| Desktop and web design | Share the macOS Electron renderer, browser assets, map, editor, Intelligence, Review, Change Stack, Triage and analysis engine. Use native Windows window chrome, dialogs and shortcuts. | Open a local project, switch views, inspect code, change appearance and open the same project in the browser. |
-| Native Windows code | Rust desktop launcher forwards a project directory as a single argument. A console executable forwards Unicode arguments and process exit codes to the bundled CLI. | Launch the installed application and open a folder with spaces and Unicode through its public entry point. |
-| Interactive terminals | A Rust worker per tab uses ConPTY, typed input and resize frames, and a Windows job object to own descendants. xterm renders the terminal inside the shared workspace. | Open each shell, resize, send input and read computed output. Close a tab and verify its processes end. |
-| Desktop services | Reuse private token-protected services, native storage, optional Git cloning and local AI settings. The standalone web entry honors its own server configuration. | Scan offline, exercise encrypted storage, and check standalone browser startup. |
-| Delivery | Compile with locked Cargo dependencies on a hosted Windows runner. Stage bundled Node, package Electron and produce a per-user Inno Setup installer. Run installed-product checks before uploading the installer and checksum. | Download the artifact from the same successful source revision and compare SHA-256. |
+| Desktop & Web UI | Shared Electron renderer, 2.1.0 analyzer, 14 views, Monaco editor, Change Stack, Intelligence, Review, and Triage paired with Windows titlebar overlay and shortcuts. | Tested in Windows Server CI via headless Electron + Playwright smoke & performance suites. |
+| Native Rust Binaries | Static-CRT Rust workspace (`desktop.rs`, `onboarder.rs`, `terminal.rs`, `onboarder-web.rs`) with `version.json`-synced `build.rs` resources, path normalization, SHA-256, and framed ConPTY IPC. | Verified with `cargo fmt`, `cargo clippy -D warnings`, `cargo test --locked`, `dumpbin /dependents`, and `MpCmdRun.exe`. |
+| Dual Packaging | Inno Setup `.exe` installer with silent upgrade handoff (`--apply-update`) + MSIX generator (`msix.mjs`) for x64 and ARM64 cross-builds. | x64 `.exe` install, CLI, Web tray, update handoff, performance budget, MSIX sideloading, and uninstall verified in CI; ARM64 compiled & packaged in CI. |
 
-The target is x64 Windows 10 build 19041 or later and Windows 11. Windows
-Server CI covers installation and smoke tests. Physical Windows 10/11 testing
-covers display scaling, keyboard layouts, IME input, assistive technology,
-sleep/resume, corporate policies and optional tools with real credentials.
-The preview uses the existing TypeScript analyzer and renderer with Rust for
-Windows-specific launch and terminal behavior.
+Targets Windows 10 build 19041 or later and Windows 11 (x64 and ARM64). Windows Server CI verifies build, security/CRT hygiene, installation, Web tray launch, updater handoff, MSIX packaging, and UI smoke checks. Physical Windows 10/11 hardware remains required for DPI scaling, IME input, screen readers, sleep/resume, SmartScreen reputation, and Partner Center Store certification.

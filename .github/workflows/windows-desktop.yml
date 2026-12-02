@@ -1,4 +1,5 @@
 name: Windows desktop preview
+
 on:
   workflow_dispatch:
   push:
@@ -6,53 +7,223 @@ on:
     paths:
       - '.github/workflows/windows-desktop.yml'
       - 'integrations/windows/**'
-      - 'integrations/macos/src/**'
+      - 'integrations/macos/**'
       - 'src/public/**'
+      - 'public/**'
+  pull_request:
+    paths:
+      - '.github/workflows/windows-desktop.yml'
+      - 'integrations/windows/**'
+      - 'integrations/macos/**'
+      - 'src/public/**'
+      - 'public/**'
+
+concurrency:
+  group: windows-desktop-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
+
 jobs:
-  windows:
-    runs-on: windows-2025
-    timeout-minutes: 35
+  core-checks:
+    name: Core suite and security guards
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Compile native Windows programs
-        working-directory: integrations/windows
-        run: cargo build --locked --release
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24.20.0'
-      - name: Build shared workspace and stage Windows runtime
+          cache: npm
+      - name: Run full core check and supply-chain audit
+        run: |
+          npm ci --ignore-scripts
+          npm run check
+          npm run security:audit
+
+  windows-x64:
+    name: Windows x64 build, test, AV and MSIX
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.20.0'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            integrations/macos/package-lock.json
+      - uses: Swatinem/rust-cache@779680da715d629ac1d338a641029a2f4372abb5 # v2.8.2
+        with:
+          workspaces: integrations/windows
+      - name: Verify, lint, test, and compile native Windows programs
+        working-directory: integrations/windows
+        shell: pwsh
+        run: |
+          rustc -Vv
+          cargo fmt --check
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo clippy --all-targets -- -D warnings
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo test --locked
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo build --locked --release
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Build shared workspace, desktop unit tests, and stage Windows runtime
+        shell: pwsh
         run: |
           npm ci --ignore-scripts
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           npm run build
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Path integrations/windows/dist/qa -Force | Out-Null
+          git diff -- public/ | Set-Content integrations/windows/dist/qa/browser-generated.patch -Encoding utf8
           npm ci --prefix integrations/macos --ignore-scripts
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           npm --prefix integrations/macos run typecheck
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          node integrations/windows/stage.mjs
-      - name: Test desktop credential and preference storage
-        run: node --test integrations/macos/spec/store.spec.mjs
+          node --test integrations/macos/spec/*.spec.mjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node integrations/windows/assets.mjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node integrations/windows/stage.mjs --arch=x64
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Package desktop renderer
         working-directory: integrations/macos
-        run: node node_modules/electron-builder/cli.js --config ../windows/renderer.json --win dir --x64 --publish never
-      - name: Create installer
-        working-directory: integrations/windows
+        shell: pwsh
         run: |
-          & "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe" setup.iss
+          $ver = (Get-Content ../windows/version.json -Raw | ConvertFrom-Json).version
+          node node_modules/electron-builder/cli.js --config ../windows/renderer.json --win dir --x64 --publish never "-c.extraMetadata.version=$ver"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Create Inno Setup installer and MSIX package
+        working-directory: integrations/windows
+        shell: pwsh
+        run: |
+          $ver = (Get-Content version.json -Raw | ConvertFrom-Json).version
+          & "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe" "/DAppVersion=$ver" "/DAppArch=x64" setup.iss
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $file = Get-Item dist/installer/*.exe
-          "$((Get-FileHash $file).Hash.ToLower())  $($file.Name)" | Set-Content dist/installer/SHA256SUMS -Encoding ascii
-      - name: Install and exercise Windows desktop
+          $sha = (Get-FileHash $file -Algorithm SHA256).Hash.ToLower()
+          "$sha  $($file.Name)" | Set-Content dist/installer/SHA256SUMS -Encoding ascii
+          $status = @{
+            version = $ver
+            arch = 'x64'
+            installer = $file.Name
+            sizeBytes = $file.Length
+            sha256 = $sha
+            signedForDistribution = $false
+            note = 'Unsigned x64 development preview built on GitHub Actions.'
+          }
+          $status | ConvertTo-Json | Set-Content dist/installer/BUILD-STATUS.json -Encoding utf8
+          Copy-Item dist/sbom.json dist/installer/sbom.json -Force
+          node msix.mjs --arch=x64
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Run CRT, Defender, install, terminal, web, perf, auto-update, and MSIX smoke
+        shell: pwsh
         run: ./integrations/windows/smoke.ps1
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Onboarder-Windows-x64
           path: integrations/windows/dist/installer/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Onboarder-Windows-MSIX-x64
+          path: integrations/windows/dist/msix/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: Onboarder-Windows-QA
+          path: integrations/windows/dist/qa/
+          if-no-files-found: ignore
+          retention-days: 30
+
+  windows-arm64:
+    name: Windows arm64 cross-build and AV check
+    runs-on: windows-2025
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.20.0'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            integrations/macos/package-lock.json
+      - uses: Swatinem/rust-cache@779680da715d629ac1d338a641029a2f4372abb5 # v2.8.2
+        with:
+          workspaces: integrations/windows
+      - name: Compile native Windows ARM64 programs
+        working-directory: integrations/windows
+        shell: pwsh
+        run: |
+          rustup target add aarch64-pc-windows-msvc
+          cargo build --locked --release --target aarch64-pc-windows-msvc
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $vsPath = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          $dumpbin = Get-ChildItem (Join-Path $vsPath 'VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe') | Select-Object -First 1 -ExpandProperty FullName
+          foreach ($exe in @('desktop.exe', 'onboarder.exe', 'terminal.exe', 'onboarder-web.exe')) {
+            $deps = (& $dumpbin /dependents "target\aarch64-pc-windows-msvc\release\$exe") | Out-String
+            if ($deps -match '(?i)(VCRUNTIME\d+|MSVCP\d+|ucrtbase|api-ms-win-crt)') {
+              throw "ARM64 $exe depends on MSVC/UCRT DLL."
+            }
+          }
+      - name: Build shared workspace and stage Windows ARM64 runtime
+        shell: pwsh
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+          npm ci --prefix integrations/macos --ignore-scripts
+          node integrations/windows/assets.mjs
+          node integrations/windows/stage.mjs --arch=arm64
+      - name: Package ARM64 renderer, Inno installer, and MSIX
+        shell: pwsh
+        run: |
+          $ver = (Get-Content integrations/windows/version.json -Raw | ConvertFrom-Json).version
+          Push-Location integrations/macos
+          node node_modules/electron-builder/cli.js --config ../windows/renderer.json --win dir --arm64 --publish never "-c.extraMetadata.version=$ver"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Pop-Location
+          Push-Location integrations/windows
+          & "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe" "/DAppVersion=$ver" "/DAppArch=arm64" "/DRustDir=target\aarch64-pc-windows-msvc\release" "/DUnpackedDir=dist\renderer\win-arm64-unpacked" setup.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $file = Get-Item dist/installer/*.exe
+          $sha = (Get-FileHash $file -Algorithm SHA256).Hash.ToLower()
+          "$sha  $($file.Name)" | Set-Content dist/installer/SHA256SUMS -Encoding ascii
+          node msix.mjs --arch=arm64
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $mp = Join-Path $env:ProgramFiles 'Windows Defender\MpCmdRun.exe'
+          & $mp -Scan -ScanType 3 -File dist/installer -DisableRemediation
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & $mp -Scan -ScanType 3 -File dist/msix -DisableRemediation
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Pop-Location
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Onboarder-Windows-arm64
+          path: integrations/windows/dist/installer/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Onboarder-Windows-MSIX-arm64
+          path: integrations/windows/dist/msix/
           compression-level: 0
           if-no-files-found: error
           retention-days: 30

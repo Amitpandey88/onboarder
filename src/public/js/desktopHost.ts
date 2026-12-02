@@ -1,5 +1,17 @@
 export type SidebarLayout = 'vertical' | 'horizontal';
 
+export type TerminalKind = 'chat' | 'shell' | 'powershell' | 'pwsh' | 'winps' | 'cmd' | 'bash' | 'devps' | `wsl:${string}`;
+
+export interface TerminalProfileInfo {
+  id: string;
+  label: string;
+  badge: string;
+  available: boolean;
+  path?: string | null;
+  detail?: string | null;
+  hint?: string | null;
+}
+
 /** The browser has no native privileges. Only the packaged preload supplies this API. */
 export interface DesktopUpdateStatus {
   platform: 'macos-app' | 'windows-app';
@@ -14,6 +26,9 @@ export interface DesktopUpdateStatus {
   state: 'up-to-date' | 'available' | 'downloading' | 'verifying' | 'installing' | 'restart-required' | 'unsupported' | 'error';
   canAutoUpdate: boolean;
   canDownloadInstaller: boolean;
+  managedByStore?: boolean;
+  storeProductId?: string | null;
+  storeUrl?: string | null;
   installPath: string;
   installReason?: string;
   autoCheckEnabled: boolean;
@@ -54,8 +69,9 @@ export interface DesktopHost {
   clearRecents(): Promise<void>;
   reveal(): Promise<void>;
   credential(action: 'get' | 'set' | 'delete', endpoint: string, secret?: string): Promise<string | null>;
-  terminal(action: 'create' | 'write' | 'resize' | 'close', input: { id?: string; kind?: 'chat' | 'shell' | 'powershell' | 'cmd' | 'bash'; data?: string; cols?: number; rows?: number }): Promise<{ id?: string }>;
-  update(action: 'status' | 'check' | 'install' | 'restart' | 'dismiss' | 'set-auto-check' | 'open-release', input?: { force?: boolean; mode?: 'auto' | 'dmg'; version?: string; viewed?: boolean; autoCheck?: boolean }): Promise<DesktopUpdateStatus>;
+  terminal(action: 'create' | 'write' | 'resize' | 'close' | 'profiles' | 'open-external', input?: { id?: string; kind?: TerminalKind; data?: string; cols?: number; rows?: number }): Promise<{ id?: string; profiles?: TerminalProfileInfo[]; windowsTerminal?: string | null; launched?: string }>;
+  update(action: 'status' | 'check' | 'install' | 'restart' | 'dismiss' | 'set-auto-check' | 'open-release' | 'open-store', input?: { force?: boolean; mode?: 'auto' | 'dmg'; version?: string; viewed?: boolean; autoCheck?: boolean }): Promise<DesktopUpdateStatus>;
+  setWindowTheme?(theme: 'light' | 'dark'): void;
   subscribe(listener: (event: { type: string; [key: string]: any }) => void): () => void;
   dropped(files: File[]): Promise<void>;
 }

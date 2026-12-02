@@ -605,6 +605,23 @@ document.addEventListener('heatmap-node-click', (event) => {
   if ((event as CustomEvent<{ path?: string; target?: string; line?: number }>).detail?.path) openFile((event as CustomEvent<{ path?: string; target?: string; line?: number }>).detail.path);
 });
 
+document.addEventListener('terminal-open-file', (event) => {
+  if (!state.scan) return;
+  const detail = (event as CustomEvent<{ path?: string; line?: number }>).detail || {};
+  if (!detail.path) return;
+  let candidate = String(detail.path).replace(/\\/g, '/').replace(/^\.\//, '');
+  const rootNorm = String(state.scan.root || '').replace(/\\/g, '/').replace(/\/+$/, '');
+  if (rootNorm && candidate.toLowerCase().startsWith(rootNorm.toLowerCase() + '/')) {
+    candidate = candidate.slice(rootNorm.length + 1);
+  }
+  const lower = candidate.toLowerCase();
+  const match =
+    state.scan.files.find(f => f.path === candidate)
+    || state.scan.files.find(f => f.path.toLowerCase() === lower)
+    || state.scan.files.find(f => f.path.toLowerCase().endsWith('/' + lower));
+  if (match) openFileInCode(match.path, detail.line);
+});
+
 async function renderCanvas({ preserveViewport = false } = {}) {
   const viewport = pendingViewport || panzoom.snapshot();
   preserveViewport ||= Boolean(pendingViewport); pendingViewport = null;
@@ -1277,7 +1294,7 @@ function syncAIConnection() {
   dom.settingsStatus.textContent = '';
   dom.aiConnectionNote.textContent = hermes
     ? 'Hermes keeps your login on the server. Only the connection choice is saved in this browser. AI features send the displayed repository context to your Hermes provider.'
-    : desktopHost() ? 'Save the key on this Mac only if you choose Remember. Otherwise it stays in memory. AI requests send task context to your provider.' : 'Endpoint preferences are saved in this browser. The API key stays only in this tab’s memory and must be entered again after reload. Requests forward it through your server to the chosen provider.';
+    : desktopHost() ? 'Save the key on this computer only if you choose Remember. Otherwise it stays in memory. AI requests send task context to your provider.' : 'Endpoint preferences are saved in this browser. The API key stays only in this tab’s memory and must be entered again after reload. Requests forward it through your server to the chosen provider.';
   if (hermes) void refreshHermes();
 }
 
@@ -1620,7 +1637,7 @@ dom.saveSettings.addEventListener('click', async () => {
   }
   llm.saveSettings(settings);
   dom.settingsStatus.className = 'drawer-status ok';
-  dom.settingsStatus.textContent = dom.setConnection.value === 'hermes' ? 'Hermes connected. Your AI features now use its configured login.' : host ? 'Connection saved on this Mac.' : 'Saved in this browser.';
+  dom.settingsStatus.textContent = dom.setConnection.value === 'hermes' ? 'Hermes connected. Your AI features now use its configured login.' : host ? 'Connection saved on this computer.' : 'Saved in this browser.';
   updateAiBtn();
   if (state.scan) { syncInspector(); void renderCanvas(); }
 });
