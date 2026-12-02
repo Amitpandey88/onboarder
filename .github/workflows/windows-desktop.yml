@@ -1,0 +1,27 @@
+name: Windows desktop preview
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/windows-rust-desktop]
+    paths:
+      - '.github/workflows/windows-desktop.yml'
+      - 'integrations/windows/**'
+      - 'integrations/macos/src/**'
+      - 'src/public/**'
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Compile native Windows programs
+        working-directory: integrations/windows
+        run: cargo build --release
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: windows-cargo-lock
+          path: integrations/windows/Cargo.lock
