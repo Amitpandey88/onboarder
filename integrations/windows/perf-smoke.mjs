@@ -53,7 +53,15 @@ try {
   await page.locator('#projectLoading[hidden]').waitFor({ state: 'attached' });
 
   await page.locator('#viewTabs [data-view="code"]').click();
-  await page.waitForFunction(() => window.monaco?.editor?.getModels().length > 0);
+  try {
+    await page.waitForFunction(() => window.monaco?.editor?.getModels().length > 0);
+  } catch (error) {
+    const diagnostic = await page.evaluate(() => ({
+      loader: typeof window.require,
+      codeNotice: document.querySelector('#codeAlt')?.textContent?.slice(0, 300),
+    }));
+    throw new Error('Packaged Monaco did not load: ' + JSON.stringify(diagnostic), { cause: error });
+  }
   await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
 
   const frames = await page.evaluate(async () => {

@@ -82,6 +82,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           npm run build
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm run security:check
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Path integrations/windows/dist/qa -Force | Out-Null
           git diff -- public/ | Set-Content integrations/windows/dist/qa/browser-generated.patch -Encoding utf8
           npm ci --prefix integrations/macos --ignore-scripts
@@ -187,9 +189,13 @@ jobs:
         shell: pwsh
         run: |
           npm ci --ignore-scripts
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           npm run build
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           npm ci --prefix integrations/macos --ignore-scripts
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node integrations/windows/assets.mjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node integrations/windows/stage.mjs --arch=arm64
       - name: Package ARM64 renderer, Inno installer, and MSIX
         shell: pwsh
