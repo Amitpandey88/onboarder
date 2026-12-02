@@ -36,3 +36,10 @@ Unsigned development installers trigger Windows SmartScreen prompts until Authen
 | Dual Packaging | Inno Setup `.exe` installer with silent upgrade handoff (`--apply-update`) + MSIX generator (`msix.mjs`) for x64 and ARM64 cross-builds. | x64 `.exe` install, CLI, Web tray, update handoff, performance budget, MSIX sideloading, and uninstall verified in CI; ARM64 compiled & packaged in CI. |
 
 Targets Windows 10 build 19041 or later and Windows 11 (x64 and ARM64). Windows Server CI verifies build, security/CRT hygiene, installation, Web tray launch, updater handoff, MSIX packaging, and UI smoke checks. Physical Windows 10/11 hardware remains required for DPI scaling, IME input, screen readers, sleep/resume, SmartScreen reputation, and Partner Center Store certification.
+
+## Virtual Testing via GitHub Actions
+
+Use the **Windows virtual session** workflow (`workflow_dispatch` in `.github/workflows/windows-virtual-session.yml`) to launch the built Windows application remotely on a `windows-2025` runner without installing a local VM:
+
+- **`snapshot-only`** (no secrets required): Installs the latest verified build, opens the workspace (or an optional `https://` `project_url`), and uploads `1440×900` screenshots to `Onboarder-Virtual-Preview`.
+- **`rdp-and-web`** or **`web-only`** (private Tailscale access): Set `TAILSCALE_AUTHKEY` (or `TS_OAUTH_CLIENT_ID` + `TS_OAUTH_SECRET`), `RDP_PASSWORD` (12+ chars with mixed classes), and optional `WEB_ACCESS_KEY` under **Repository Settings -> Secrets and variables -> Actions**. The runner locks RDP (`3389`) and Onboarder Web (`4310`) strictly to Tailscale CGNAT (`100.64.0.0/10`) and launches Onboarder automatically upon RDP sign-in (`onboarder`).

@@ -1,0 +1,238 @@
+name: Windows virtual session
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Virtual access mode
+        type: choice
+        default: rdp-and-web
+        options:
+          - rdp-and-web
+          - web-only
+          - snapshot-only
+      duration_minutes:
+        description: Session duration in minutes (5-45, ignored for snapshot-only)
+        type: string
+        default: '25'
+      project_url:
+        description: Optional HTTPS Git repository URL to open inside Onboarder
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  virtual-session:
+    name: Interactive Windows session (${{ inputs.mode }})
+    runs-on: windows-2025
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Validate required secrets and inputs
+        shell: pwsh
+        env:
+          MODE: ${{ inputs.mode }}
+          TS_AUTH: ${{ secrets.TAILSCALE_AUTHKEY }}
+          TS_CLIENT_ID: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          TS_SECRET: ${{ secrets.TS_OAUTH_SECRET }}
+          RDP_PW: ${{ secrets.RDP_PASSWORD }}
+          WEB_KEY: ${{ secrets.WEB_ACCESS_KEY }}
+          PROJECT_URL: ${{ inputs.project_url }}
+        run: |
+          if ($env:PROJECT_URL -and $env:PROJECT_URL -notmatch '^https://[A-Za-z0-9._~:/?#\[\]@!$&''()*+,;=%-]+$') {
+            throw 'project_url must be a valid https:// URL.'
+          }
+          if ($env:MODE -eq 'snapshot-only') { exit 0 }
+          $hasTailscale = (-not [string]::IsNullOrWhiteSpace($env:TS_AUTH)) -or (
+            (-not [string]::IsNullOrWhiteSpace($env:TS_CLIENT_ID)) -and (-not [string]::IsNullOrWhiteSpace($env:TS_SECRET))
+          )
+          if (-not $hasTailscale) {
+            throw 'Add TAILSCALE_AUTHKEY (or TS_OAUTH_CLIENT_ID + TS_OAUTH_SECRET) in Repository Settings -> Secrets -> Actions.'
+          }
+          if ($env:MODE -eq 'rdp-and-web' -and ([string]::IsNullOrWhiteSpace($env:RDP_PW) -or $env:RDP_PW.Length -lt 12)) {
+            throw 'Add RDP_PASSWORD (at least 12 characters with mixed upper, lower, digits/symbols) in Repository Settings -> Secrets -> Actions.'
+          }
+          if ($env:MODE -eq 'web-only' -and [string]::IsNullOrWhiteSpace($env:WEB_KEY) -and [string]::IsNullOrWhiteSpace($env:RDP_PW)) {
+            throw 'Add WEB_ACCESS_KEY (or RDP_PASSWORD) in Repository Settings -> Secrets -> Actions for web-only access.'
+          }
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.20.0'
+
+      - name: Download and verify latest Onboarder Windows x64 installer
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          $stage = Join-Path $env:RUNNER_TEMP 'onboarder-virtual-installer'
+          New-Item -ItemType Directory -Path $stage -Force | Out-Null
+          $runId = gh run list --workflow 'windows-desktop.yml' --branch $env:BRANCH --status success --limit 1 --json databaseId --jq '.[0].databaseId'
+          if (-not $runId) {
+            $runId = gh run list --workflow 'windows-desktop.yml' --status success --limit 1 --json databaseId --jq '.[0].databaseId'
+          }
+          if (-not $runId) {
+            throw 'No successful Windows desktop preview artifact run was found. Run Windows desktop preview first.'
+          }
+          Write-Host "Downloading Onboarder-Windows-x64 from workflow run $runId ..."
+          gh run download $runId -n Onboarder-Windows-x64 -D $stage
+          if ($LASTEXITCODE) { throw 'Could not download Onboarder-Windows-x64 artifact.' }
+          $exe = Get-Item (Join-Path $stage 'Onboarder-*-x64.exe') | Select-Object -First 1
+          $sums = (Get-Content (Join-Path $stage 'SHA256SUMS') -Raw).Trim()
+          $actual = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower()
+          if ($sums -notmatch [regex]::Escape("$actual  $($exe.Name)")) {
+            throw "Installer checksum mismatch for $($exe.Name)"
+          }
+          $installDir = 'C:\OnboarderPreview'
+          if (Test-Path $installDir) { Remove-Item $installDir -Recurse -Force }
+          $proc = Start-Process $exe.FullName -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS=addtopath,contextmenu,webshortcut /DIR=`"$installDir`"" -Wait -PassThru
+          if ($proc.ExitCode) { throw "Installer exited with $($proc.ExitCode)" }
+          icacls $installDir /grant "Users:(OI)(CI)RX" /T /Q | Out-Null
+          "INSTALL_DIR=$installDir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Prepare workspace folder
+        shell: pwsh
+        env:
+          PROJECT_URL: ${{ inputs.project_url }}
+        run: |
+          $workspace = 'C:\OnboarderWorkspace'
+          if ($env:PROJECT_URL) {
+            if (Test-Path $workspace) { Remove-Item $workspace -Recurse -Force }
+            git clone --depth 1 -- $env:PROJECT_URL $workspace
+            if ($LASTEXITCODE) { throw 'Could not clone project_url.' }
+          } else {
+            New-Item -ItemType Directory -Path $workspace -Force | Out-Null
+            Copy-Item -Path (Join-Path $env:GITHUB_WORKSPACE '*') -Destination $workspace -Recurse -Force -ErrorAction SilentlyContinue
+          }
+          icacls $workspace /grant "Users:(OI)(CI)M" /T /Q | Out-Null
+          "VIRTUAL_WORKSPACE=$workspace" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Capture virtual preview screenshots
+        if: inputs.mode == 'snapshot-only'
+        shell: pwsh
+        run: |
+          npm ci --prefix integrations/macos --ignore-scripts
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node integrations/windows/store-screenshot.mjs $env:INSTALL_DIR $env:VIRTUAL_WORKSPACE integrations/windows/dist/qa
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.mode == 'snapshot-only'
+        with:
+          name: Onboarder-Virtual-Preview
+          path: integrations/windows/dist/qa/screenshots/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Connect private Tailscale node (auth key)
+        if: inputs.mode != 'snapshot-only' && secrets.TAILSCALE_AUTHKEY != ''
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          authkey: ${{ secrets.TAILSCALE_AUTHKEY }}
+          hostname: onboarder-win-${{ github.run_id }}
+
+      - name: Connect private Tailscale node (OAuth)
+        if: inputs.mode != 'snapshot-only' && secrets.TAILSCALE_AUTHKEY == ''
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+          hostname: onboarder-win-${{ github.run_id }}
+
+      - name: Configure private RDP + Onboarder Web session and wait
+        if: inputs.mode != 'snapshot-only'
+        shell: pwsh
+        env:
+          MODE: ${{ inputs.mode }}
+          DURATION_MIN: ${{ inputs.duration_minutes }}
+          RDP_PW: ${{ secrets.RDP_PASSWORD }}
+          WEB_KEY: ${{ secrets.WEB_ACCESS_KEY }}
+        run: |
+          $mins = 25
+          if ([int]::TryParse($env:DURATION_MIN, [ref]$mins)) {
+            $mins = [Math]::Min(45, [Math]::Max(5, $mins))
+          } else {
+            $mins = 25
+          }
+          $tsIp = (tailscale ip -4 | Select-Object -First 1).Trim()
+          if (-not $tsIp) { throw 'Tailscale did not assign an IPv4 address.' }
+
+          $webKey = if (-not [string]::IsNullOrWhiteSpace($env:WEB_KEY)) { $env:WEB_KEY } else { $env:RDP_PW }
+          $webCfgPath = Join-Path $env:RUNNER_TEMP 'onboarder-virtual-web.json'
+          @{
+            version = 2
+            mode = 'self-hosted'
+            host = $tsIp
+            port = 4310
+            domain = ''
+            https = $false
+            accessKey = $webKey
+            autoOpen = $false
+            tunnel = @{ cloudflare = $false; tailscale = $true }
+          } | ConvertTo-Json | Set-Content $webCfgPath -Encoding utf8
+
+          Get-NetFirewallRule -DisplayName 'Onboarder Tailscale *' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+          New-NetFirewallRule -DisplayName 'Onboarder Tailscale Web' -Direction Inbound -Protocol TCP -LocalPort 4310 -RemoteAddress '100.64.0.0/10' -Action Allow | Out-Null
+
+          $cliExe = Join-Path $env:INSTALL_DIR 'runtime\resources\workspace\desktop-bin\onboarder.exe'
+          Start-Process $cliExe -ArgumentList @('web', '--non-interactive', '--config', $webCfgPath) -WindowStyle Hidden | Out-Null
+          $deadline = (Get-Date).AddSeconds(30)
+          $up = $false
+          while ((Get-Date) -lt $deadline) {
+            try {
+              $r = Invoke-WebRequest -Uri "http://$tsIp`:4310/" -TimeoutSec 2 -UseBasicParsing
+              if ($r.StatusCode -eq 200) { $up = $true; break }
+            } catch {}
+            Start-Sleep -Milliseconds 300
+          }
+          if (-not $up) { throw "Onboarder Web did not respond on http://$tsIp`:4310/" }
+
+          if ($env:MODE -eq 'rdp-and-web') {
+            $secPw = ConvertTo-SecureString -String $env:RDP_PW -AsPlainText -Force
+            if (Get-LocalUser -Name 'onboarder' -ErrorAction SilentlyContinue) {
+              Set-LocalUser -Name 'onboarder' -Password $secPw
+            } else {
+              New-LocalUser -Name 'onboarder' -Password $secPw -FullName 'Onboarder Virtual User' -PasswordNeverExpires | Out-Null
+            }
+            Add-LocalGroupMember -Group 'Remote Desktop Users' -Member 'onboarder' -ErrorAction SilentlyContinue
+            Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -Name 'fDenyTSConnections' -Value 0
+            Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp' -Name 'UserAuthentication' -Value 1
+            Get-NetFirewallRule -DisplayGroup 'Remote Desktop' -ErrorAction SilentlyContinue | Set-NetFirewallRule -RemoteAddress '100.64.0.0/10' -Enabled True
+            New-NetFirewallRule -DisplayName 'Onboarder Tailscale RDP' -Direction Inbound -Protocol TCP -LocalPort 3389 -RemoteAddress '100.64.0.0/10' -Action Allow | Out-Null
+
+            $startupCmd = 'C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Startup\Launch-Onboarder.cmd'
+            "@echo off`r`nstart `"`" `"$($env:INSTALL_DIR)\Onboarder.exe`" `"$($env:VIRTUAL_WORKSPACE)`"`r`n" | Set-Content $startupCmd -Encoding ascii
+
+            $wsh = New-Object -ComObject WScript.Shell
+            $desk = $wsh.CreateShortcut('C:\Users\Public\Desktop\Onboarder.lnk')
+            $desk.TargetPath = Join-Path $env:INSTALL_DIR 'Onboarder.exe'
+            $desk.Arguments = "`"$($env:VIRTUAL_WORKSPACE)`""
+            $desk.Save()
+
+            Write-Host '================================================================'
+            Write-Host "Private Tailscale Windows Desktop (RDP): $tsIp`:3389"
+            Write-Host '  Windows username: onboarder  (password: your RDP_PASSWORD secret)'
+            Write-Host "Private Onboarder Web UI: http://$tsIp`:4310/"
+            Write-Host '  Access key: your WEB_ACCESS_KEY secret (or RDP_PASSWORD fallback)'
+            Write-Host "Session will remain open for $mins minutes (cancel run anytime to stop)."
+            Write-Host '================================================================'
+          } else {
+            Write-Host '================================================================'
+            Write-Host "Private Onboarder Web UI: http://$tsIp`:4310/"
+            Write-Host '  Access key: your WEB_ACCESS_KEY secret (or RDP_PASSWORD fallback)'
+            Write-Host "Session will remain open for $mins minutes (cancel run anytime to stop)."
+            Write-Host '================================================================'
+          }
+
+          $endTime = (Get-Date).AddMinutes($mins)
+          while ((Get-Date) -lt $endTime) {
+            Start-Sleep -Seconds 15
+          }
