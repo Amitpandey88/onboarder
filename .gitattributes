@@ -3,3 +3,4 @@ public/vendor/mermaid.min.js -whitespace
 
 # The browser validates these upstream files byte-for-byte, including on Windows.
 public/vendor/** -text
+security/vendor-build/package-lock.json -text

@@ -192,6 +192,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           npm run build
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm run security:check
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           npm ci --prefix integrations/macos --ignore-scripts
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node integrations/windows/assets.mjs
