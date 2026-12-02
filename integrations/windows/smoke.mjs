@@ -197,6 +197,16 @@ try {
   await page.waitForFunction(() => document.documentElement.dataset.theme === 'light');
   await page.locator('#uiSettingsClose').click();
 
+  // Produce a Store listing screenshot from the installed Windows app and its
+  // synthetic repository. Keep developer paths and credentials out of the shot.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.locator('#terminalClose').click();
+  await page.locator('#viewTabs [data-view="explorer"]').click();
+  await page.waitForFunction(() => document.querySelector('#canvasContent svg, #canvasContent .mm-cell'));
+  const screenshotDir = path.resolve('integrations/windows/dist/qa/store');
+  await fs.mkdir(screenshotDir, { recursive: true });
+  await page.screenshot({ path: path.join(screenshotDir, 'onboarder-windows.png'), animations: 'disabled' });
+
   const status = await page.evaluate(() => window.onboarderDesktop.update('status'));
   assert.equal(status.platform, 'windows-app');
   const key = 'https://fixture.invalid';
