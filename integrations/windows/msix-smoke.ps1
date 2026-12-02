@@ -26,6 +26,7 @@ $cert = New-SelfSignedCertificate `
 $pfx = Join-Path $env:RUNNER_TEMP 'onboarder-ci-msix.pfx'
 $cer = Join-Path $env:RUNNER_TEMP 'onboarder-ci-msix.cer'
 $pw = ConvertTo-SecureString -String 'OnboarderCiTest1!' -Force -AsPlainText
+$testMsix = Join-Path $env:RUNNER_TEMP ('onboarder-ci-' + [guid]::NewGuid().ToString() + '.msix')
 $installedPkg = $null
 
 try {
@@ -33,10 +34,11 @@ try {
   Export-Certificate -Cert $cert -FilePath $cer | Out-Null
   Import-Certificate -FilePath $cer -CertStoreLocation 'Cert:\LocalMachine\TrustedPeople' | Out-Null
 
-  & $signtool sign /fd SHA256 /f $pfx /p 'OnboarderCiTest1!' $MsixPath
+  Copy-Item -LiteralPath $MsixPath -Destination $testMsix
+  & $signtool sign /fd SHA256 /f $pfx /p 'OnboarderCiTest1!' $testMsix
   if ($LASTEXITCODE) { throw 'signtool failed on MSIX' }
 
-  Add-AppxPackage -Path $MsixPath -ForceApplicationShutdown
+  Add-AppxPackage -Path $testMsix -ForceApplicationShutdown
   $installedPkg = Get-AppxPackage -Name 'AmitPandey.OnboarderPreview'
   if (-not $installedPkg) { throw 'MSIX package was not registered after Add-AppxPackage' }
 
@@ -56,7 +58,7 @@ try {
   if ($installedPkg) {
     Remove-AppxPackage -Package $installedPkg.PackageFullName -ErrorAction SilentlyContinue
   }
-  Remove-Item $pfx, $cer -Force -ErrorAction SilentlyContinue
+  Remove-Item $pfx, $cer, $testMsix -Force -ErrorAction SilentlyContinue
   Remove-Item "Cert:\CurrentUser\My\$($cert.Thumbprint)" -Force -ErrorAction SilentlyContinue
   Get-ChildItem 'Cert:\LocalMachine\TrustedPeople' | Where-Object { $_.Thumbprint -eq $cert.Thumbprint } | Remove-Item -Force -ErrorAction SilentlyContinue
 }

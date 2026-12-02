@@ -67,6 +67,12 @@ try {
   // Verify Windows titleBarOverlay styling reserves caption space and replaces Ctrl+K hint.
   const searchHint = await page.locator('.search-key-hint').textContent();
   assert.equal(searchHint, 'Ctrl+K');
+  const titlebar = await page.locator('.topbar').evaluate(bar => ({
+    overlayVisible: navigator.windowControlsOverlay?.visible,
+    rightInset: parseFloat(getComputedStyle(bar).paddingRight),
+  }));
+  assert.equal(titlebar.overlayVisible, true);
+  assert.ok(titlebar.rightInset > 80, 'Reserve room for Windows caption controls');
   await page.locator('#workspaceNav:not([hidden])').waitFor({ timeout: 60000 });
 
   for (const view of ['explorer', 'graph', 'code', 'docs', 'intelligence', 'analysis', 'heatmap', 'insights', 'sbom', 'review', 'triage', 'diff', 'workflows', 'about']) {
@@ -178,7 +184,8 @@ try {
   await clonedWin.locator('#workspaceNav:not([hidden])').waitFor({ timeout: 60000 });
   const clonedInit = await clonedWin.evaluate(() => window.onboarderDesktop.initial());
   assert.equal(clonedInit.temporary, true);
-  assert.equal(await fs.readFile(path.join(clonedInit.root, 'README.md'), 'utf8'), '# Clone fixture\n');
+  const clonedReadme = await fs.readFile(path.join(clonedInit.root, 'README.md'), 'utf8');
+  assert.equal(clonedReadme.replace(/\r\n/g, '\n'), '# Clone fixture\n');
   console.log('Windows Git clone and cancel passed.');
 
   // Theme switching + credentials round-trip + updater platform check.

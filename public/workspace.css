@@ -77,8 +77,8 @@ body[data-terminal="true"] .explorer { height: calc(100dvh - var(--toolbar-heigh
 body[data-nav-collapsed="true"] { --nav-width: 0px; }
 body[data-nav-collapsed="true"] .workspace-nav { display: none; }
 body[data-desktop="true"] .topbar { -webkit-app-region: drag; padding-left: 90px; }
-body[data-platform="win32"] .topbar { -webkit-app-region: no-drag; padding-left: 16px; }
-body[data-desktop="true"] .topbar button, body[data-desktop="true"] .topbar a, body[data-desktop="true"] .topbar input { -webkit-app-region: no-drag; }
+body[data-desktop="true"][data-platform="win32"] .topbar { -webkit-app-region: drag; padding-left: 16px; padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 12px); }
+body[data-desktop="true"] .topbar button, body[data-desktop="true"] .topbar a, body[data-desktop="true"] .topbar input, body[data-desktop="true"] .topbar select { -webkit-app-region: no-drag; }
 body[data-desktop="true"] #settingsServerRow, body[data-desktop="true"] #pickCard { display: none; }
 body[data-desktop="true"] .load-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
 body[data-desktop="true"] #nativeOpenBtn { align-self: flex-start; }
@@ -236,6 +236,11 @@ body[data-motion="reduced"] *, body[data-motion="reduced"] *::before, body[data-
 .terminal-tab { display: flex; align-items: center; flex: none; border: 1px solid var(--line); border-radius: 6px; }
 .terminal-tab button { white-space: nowrap; }
 .terminal-tab button[data-ended="true"] { color: var(--faint); }
+.terminal-badge { margin-left: 6px; padding: 1px 4px; border: 1px solid var(--line); border-radius: 3px; font: 600 9px/1.2 var(--mono); color: var(--ink-2); background: var(--paper-2); pointer-events: none; }
+.terminal-search-bar { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-bottom: 1px solid var(--line); background: var(--paper-2); flex: none; }
+.terminal-search-bar[hidden] { display: none; }
+.terminal-search-bar input { min-width: 170px; max-width: 280px; padding: 4px 8px; font: 12px var(--mono); }
+.terminal-search-count { font: 10px var(--mono); color: var(--ink-2); margin-right: auto; }
 #terminalSurface { background: #211e19; }
 #terminalStatus:empty { display: none; }
 .workspace-notice { position: fixed; right: 14px; bottom: 14px; z-index: 75; max-width: min(440px,calc(100vw - 28px)); display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); color: var(--ink); padding: 10px 12px; font: 12px/1.5 var(--sans); }
