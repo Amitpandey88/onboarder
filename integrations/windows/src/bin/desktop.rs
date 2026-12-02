@@ -45,10 +45,10 @@ fn parse_update_args() -> io::Result<Option<UpdateArgs>> {
         } else if let Some(v) = s.strip_prefix("--install-dir=") {
             install_dir = Some(PathBuf::from(v));
         } else if let Some(v) = s.strip_prefix("--wait-pid=") {
-            wait_pid = Some(
-                v.parse::<u32>()
-                    .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "Invalid wait PID"))?,
-            );
+            wait_pid =
+                Some(v.parse::<u32>().map_err(|_| {
+                    io::Error::new(io::ErrorKind::InvalidInput, "Invalid wait PID")
+                })?);
         }
     }
 
@@ -63,9 +63,8 @@ fn parse_update_args() -> io::Result<Option<UpdateArgs>> {
                 "Missing or invalid expected SHA-256 digest.",
             )
         })?;
-    let dir = install_dir.ok_or_else(|| {
-        io::Error::new(io::ErrorKind::InvalidInput, "Missing target directory.")
-    })?;
+    let dir = install_dir
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "Missing target directory."))?;
     Ok(Some(UpdateArgs {
         installer: installer_path,
         expected_sha256: sha.to_ascii_lowercase(),

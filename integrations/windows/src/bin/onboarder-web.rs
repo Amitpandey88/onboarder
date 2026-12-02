@@ -32,8 +32,8 @@ use windows_sys::Win32::{
             AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu,
             DestroyWindow, DispatchMessageW, FindWindowW, GetCursorPos, GetMessageW, LoadImageW,
             PostMessageW, PostQuitMessage, RegisterClassW, SetForegroundWindow, TrackPopupMenu,
-            TranslateMessage, IMAGE_ICON, LR_DEFAULTSIZE, LR_SHARED, MF_SEPARATOR, MF_STRING,
-            MSG, SW_SHOWNORMAL, TPM_BOTTOMALIGN, TPM_LEFTALIGN, WM_APP, WM_CLOSE, WM_COMMAND,
+            TranslateMessage, IMAGE_ICON, LR_DEFAULTSIZE, LR_SHARED, MF_SEPARATOR, MF_STRING, MSG,
+            SW_SHOWNORMAL, TPM_BOTTOMALIGN, TPM_LEFTALIGN, WM_APP, WM_CLOSE, WM_COMMAND,
             WM_DESTROY, WM_ENDSESSION, WM_LBUTTONDBLCLK, WM_LBUTTONUP, WM_RBUTTONUP, WNDCLASSW,
         },
     },
@@ -71,7 +71,7 @@ fn own_process_tree() -> io::Result<File> {
         if SetInformationJobObject(
             job,
             JobObjectExtendedLimitInformation,
-            (&limits as *const _ as *const std::ffi::c_void).cast(),
+            (&limits as *const _).cast(),
             mem::size_of_val(&limits) as u32,
         ) == 0
             || AssignProcessToJobObject(job, GetCurrentProcess()) == 0
@@ -211,9 +211,7 @@ unsafe extern "system" fn wnd_proc(
 
 fn resolve_paths() -> io::Result<(PathBuf, PathBuf)> {
     let exe = env::current_exe()?;
-    let workspace = exe
-        .with_file_name("runtime")
-        .join(r"resources\workspace");
+    let workspace = exe.with_file_name("runtime").join(r"resources\workspace");
     if workspace.is_dir() {
         return Ok((
             workspace.join(r"node\node.exe"),

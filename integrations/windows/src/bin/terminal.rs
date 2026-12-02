@@ -30,7 +30,7 @@ fn own_process_tree() -> io::Result<File> {
         if SetInformationJobObject(
             job,
             JobObjectExtendedLimitInformation,
-            (&limits as *const _ as *const std::ffi::c_void).cast(),
+            (&limits as *const _).cast(),
             std::mem::size_of_val(&limits) as u32,
         ) == 0
             || AssignProcessToJobObject(job, GetCurrentProcess()) == 0

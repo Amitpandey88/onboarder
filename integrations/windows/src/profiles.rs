@@ -37,7 +37,7 @@ pub fn decode_wsl_list_output(raw: &[u8]) -> Vec<String> {
             .map(|c| u16::from_le_bytes([c[0], c[1]]))
             .collect();
         String::from_utf16_lossy(&pairs)
-    } else if raw.len() >= 2 && raw.len() % 2 == 0 && raw[1] == 0 {
+    } else if raw.len() >= 2 && raw.len().is_multiple_of(2) && raw[1] == 0 {
         let pairs: Vec<u16> = raw
             .chunks_exact(2)
             .map(|c| u16::from_le_bytes([c[0], c[1]]))
@@ -71,9 +71,9 @@ fn find_on_path(binary: &str) -> Option<PathBuf> {
 fn read_registry_sz(hkey_root: isize, subkey: &str, value_name: &str) -> Option<String> {
     use std::{ffi::OsStr, os::windows::ffi::OsStrExt, ptr};
     use windows_sys::Win32::{
-        Foundation::{ERROR_MORE_DATA, ERROR_SUCCESS, HKEY},
+        Foundation::{ERROR_MORE_DATA, ERROR_SUCCESS},
         System::Registry::{
-            RegCloseKey, RegOpenKeyExW, RegQueryValueExW, KEY_READ, REG_SZ, REG_VALUE_TYPE,
+            RegCloseKey, RegOpenKeyExW, RegQueryValueExW, HKEY, KEY_READ, REG_SZ, REG_VALUE_TYPE,
         },
     };
 
@@ -97,13 +97,8 @@ fn read_registry_sz(hkey_root: isize, subkey: &str, value_name: &str) -> Option<
         let subkey_w = to_wide(subkey);
         let value_w = to_wide(value_name);
         let mut hkey: HKEY = ptr::null_mut();
-        if RegOpenKeyExW(
-            hkey_root as HKEY,
-            subkey_w.as_ptr(),
-            0,
-            KEY_READ,
-            &mut hkey,
-        ) != ERROR_SUCCESS
+        if RegOpenKeyExW(hkey_root as HKEY, subkey_w.as_ptr(), 0, KEY_READ, &mut hkey)
+            != ERROR_SUCCESS
         {
             return None;
         }
@@ -144,11 +139,6 @@ fn read_registry_sz(hkey_root: isize, subkey: &str, value_name: &str) -> Option<
             Some(text)
         }
     }
-}
-
-#[cfg(not(windows))]
-fn read_registry_sz(_hkey_root: isize, _subkey: &str, _value_name: &str) -> Option<String> {
-    None
 }
 
 fn find_pwsh() -> Option<PathBuf> {
@@ -199,7 +189,8 @@ pub fn find_git_bash() -> Option<PathBuf> {
     if env::var_os("ONBOARDER_DISABLE_PATH_SHELL_LOOKUP").is_none() {
         use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
         for root in [HKEY_LOCAL_MACHINE as isize, HKEY_CURRENT_USER as isize] {
-            if let Some(install) = read_registry_sz(root, r"SOFTWARE\GitForWindows", "InstallPath") {
+            if let Some(install) = read_registry_sz(root, r"SOFTWARE\GitForWindows", "InstallPath")
+            {
                 let candidate = PathBuf::from(install).join(r"bin\bash.exe");
                 if candidate.is_file() {
                     return Some(candidate);
@@ -207,7 +198,6 @@ pub fn find_git_bash() -> Option<PathBuf> {
             }
         }
     }
-    let _ = read_registry_sz(0, "", "");
     None
 }
 
@@ -259,7 +249,8 @@ fn discover_wsl_distros(system_root: &Path) -> Vec<String> {
 }
 
 pub fn discover_profiles() -> ProfileCatalog {
-    let system_root = PathBuf::from(env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into()));
+    let system_root =
+        PathBuf::from(env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into()));
     let pwsh = find_pwsh();
     let winps = find_windows_powershell(&system_root);
     let cmd = find_cmd(&system_root);
@@ -297,7 +288,9 @@ pub fn discover_profiles() -> ProfileCatalog {
             label: "PowerShell".into(),
             badge: "PS".into(),
             available: winps.is_file(),
-            path: winps.is_file().then(|| winps.to_string_lossy().into_owned()),
+            path: winps
+                .is_file()
+                .then(|| winps.to_string_lossy().into_owned()),
             detail: Some("Windows PowerShell 5.1".into()),
             hint: (!winps.is_file()).then(|| "Windows PowerShell was not found.".into()),
         });
@@ -346,7 +339,12 @@ pub fn discover_profiles() -> ProfileCatalog {
             label: format!("WSL · {distro}"),
             badge: "WSL".into(),
             available: true,
-            path: Some(system_root.join(r"System32\wsl.exe").to_string_lossy().into_owned()),
+            path: Some(
+                system_root
+                    .join(r"System32\wsl.exe")
+                    .to_string_lossy()
+                    .into_owned(),
+            ),
             detail: Some(format!("Linux ({distro})")),
             hint: None,
         });
@@ -362,13 +360,12 @@ pub fn resolve_shell_executable(
     profile: &str,
     workspace: &Path,
 ) -> Result<(PathBuf, Vec<String>, bool), String> {
-    let system_root = PathBuf::from(env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into()));
+    let system_root =
+        PathBuf::from(env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into()));
     match profile {
         "shell" | "powershell" | "pwsh" => {
-            if profile != "winps" {
-                if let Some(pwsh) = find_pwsh() {
-                    return Ok((pwsh, vec!["-NoLogo".into()], false));
-                }
+            if let Some(pwsh) = find_pwsh() {
+                return Ok((pwsh, vec!["-NoLogo".into()], false));
             }
             let winps = find_windows_powershell(&system_root);
             if winps.is_file() {

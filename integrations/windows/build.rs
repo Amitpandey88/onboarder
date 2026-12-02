@@ -44,7 +44,10 @@ fn find_rc_exe() -> Option<PathBuf> {
         if let Ok(root) = env::var(var) {
             for candidate in [
                 PathBuf::from(&root).join(host_arch).join("rc.exe"),
-                PathBuf::from(&root).join("bin").join(host_arch).join("rc.exe"),
+                PathBuf::from(&root)
+                    .join("bin")
+                    .join(host_arch)
+                    .join("rc.exe"),
             ] {
                 if candidate.is_file() {
                     return Some(candidate);
