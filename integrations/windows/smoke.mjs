@@ -157,9 +157,10 @@ try {
   await page.getByRole('tab', { name: 'Onboarder Chat', exact: true }).waitFor();
 
   // Exercise Git clone & cancel on Windows from Project Home.
-  const homePromise = app.waitForEvent('window');
+  const existingHome = app.windows().find(w => w !== page);
+  const homePromise = existingHome ? null : app.waitForEvent('window');
   await page.locator('#projectHomeBtn').click();
-  const home = await homePromise;
+  const home = existingHome || await homePromise;
   await home.locator('#homeDropzone').waitFor();
   await home.locator('input[name="cloneStorage"][value="temporary"]').check();
   await home.locator('#gitInput').fill(repoUrl.replace('/repo.git', '/slow.git'));
@@ -167,6 +168,7 @@ try {
   await home.locator('#projectLoading:not([hidden])').waitFor();
   await home.locator('#openingCancel').click();
   await home.locator('#projectLoading[hidden]').waitFor({ state: 'attached' });
+  await home.locator('#landingError:not([hidden])').waitFor();
   assert.match(await home.locator('#landingError').textContent(), /cancelled/i);
 
   const clonedPromise = app.waitForEvent('window');
