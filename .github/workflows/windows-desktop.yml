@@ -208,10 +208,13 @@ jobs:
           node msix.mjs --arch=arm64
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $mp = Join-Path $env:ProgramFiles 'Windows Defender\MpCmdRun.exe'
-          & $mp -Scan -ScanType 3 -File dist/installer -DisableRemediation
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          & $mp -Scan -ScanType 3 -File dist/msix -DisableRemediation
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          foreach ($scanDir in @((Resolve-Path 'dist\installer').Path, (Resolve-Path 'dist\msix').Path)) {
+            & $mp -Scan -ScanType 3 -File $scanDir -DisableRemediation
+            if ($LASTEXITCODE) {
+              if (Test-Path "$env:TEMP\MpCmdRun.log") { Get-Content "$env:TEMP\MpCmdRun.log" -Tail 40 }
+              exit $LASTEXITCODE
+            }
+          }
           Pop-Location
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

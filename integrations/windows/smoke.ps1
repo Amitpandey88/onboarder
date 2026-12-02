@@ -33,6 +33,8 @@ if (Test-Path $mp) {
     Write-Host "Running Defender scan on $scanTarget ..."
     & $mp -Scan -ScanType 3 -File $scanTarget -DisableRemediation
     if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) {
+      if (Test-Path "$env:TEMP\MpCmdRun.log") { Get-Content "$env:TEMP\MpCmdRun.log" -Tail 40 }
+      try { Get-MpComputerStatus | Select-Object AMServiceEnabled, AntivirusEnabled, RealTimeProtectionEnabled, AntivirusSignatureVersion | Format-List } catch {}
       throw "Microsoft Defender detected an issue in $scanTarget (exit $LASTEXITCODE)."
     }
   }

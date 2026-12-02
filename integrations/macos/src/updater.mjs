@@ -236,8 +236,9 @@ export function selectDesktopRelease(releases, { currentVersion, arch = process.
 
 export function resolveBundleLocation(execPath) {
   if (typeof execPath !== 'string' || !execPath) return null;
-  const resolved = path.resolve(execPath);
-  const suffix = `${path.sep}Contents${path.sep}MacOS${path.sep}`;
+  const impl = execPath.startsWith('/') ? path.posix : path;
+  const resolved = impl.resolve(execPath);
+  const suffix = `${impl.sep}Contents${impl.sep}MacOS${impl.sep}`;
   const idx = resolved.lastIndexOf(suffix);
   if (idx === -1) return null;
   const bundle = resolved.slice(0, idx);
@@ -267,7 +268,7 @@ export async function assessMacosInstall({
       translocated: false,
     };
   }
-  if (bundlePath.includes('/AppTranslocation/')) {
+  if (bundlePath.includes('/AppTranslocation/') || bundlePath.includes(`${path.sep}AppTranslocation${path.sep}`)) {
     return {
       canAutoUpdate: false,
       installPath: bundlePath,
