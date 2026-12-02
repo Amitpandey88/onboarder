@@ -46,25 +46,31 @@ if (Test-Path $mp) {
 # 3. Clean-PC shell fallback simulation (empty ProgramFiles -> PowerShell 5.1 fallback + missing Git Bash hint).
 $emptyPf = Join-Path $env:RUNNER_TEMP 'onboarder-empty-pf'
 New-Item -ItemType Directory -Path $emptyPf -Force | Out-Null
-$savedPf = $env:ProgramFiles; $savedPf86 = ${env:ProgramFiles(x86)}; $savedLocal = $env:LOCALAPPDATA
-try {
-  $env:ProgramFiles = $emptyPf
-  ${env:ProgramFiles(x86)} = $emptyPf
-  $env:LOCALAPPDATA = $emptyPf
-  $env:ONBOARDER_DISABLE_PATH_SHELL_LOOKUP = '1'
-  $fallbackJson = (& (Join-Path $winDir 'target\release\terminal.exe') --list-profiles) | ConvertFrom-Json
-  $ps = $fallbackJson.profiles | Where-Object { $_.id -eq 'powershell' }
-  $bash = $fallbackJson.profiles | Where-Object { $_.id -eq 'bash' }
-  if (-not $ps.available) { throw 'Expected Windows PowerShell 5.1 fallback to be available.' }
-  if ($bash.available) { throw 'Expected Git Bash to report unavailable when ProgramFiles is empty.' }
-  if (-not $bash.hint) { throw 'Expected missing Git Bash profile to include an install hint.' }
-  Write-Host 'Clean-PC shell fallback simulation passed.'
-} finally {
-  $env:ProgramFiles = $savedPf
-  ${env:ProgramFiles(x86)} = $savedPf86
-  $env:LOCALAPPDATA = $savedLocal
-  Remove-Item Env:ONBOARDER_DISABLE_PATH_SHELL_LOOKUP -ErrorAction SilentlyContinue
-}
+$termExe = Join-Path $winDir 'target\release\terminal.exe'
+node -e "
+  const { execFileSync } = require('node:child_process');
+  const assert = require('node:assert/strict');
+  const emptyPf = process.argv[2];
+  const raw = execFileSync(process.argv[1], ['--list-profiles'], {
+    encoding: 'utf8',
+    env: {
+      SystemRoot: process.env.SystemRoot || 'C:\\Windows',
+      ProgramFiles: emptyPf,
+      'ProgramFiles(x86)': emptyPf,
+      LOCALAPPDATA: emptyPf,
+      ONBOARDER_DISABLE_PATH_SHELL_LOOKUP: '1',
+    },
+  });
+  const catalog = JSON.parse(raw);
+  const ps = catalog.profiles.find(p => p.id === 'powershell');
+  const bash = catalog.profiles.find(p => p.id === 'bash');
+  assert.ok(ps && ps.available, 'Expected Windows PowerShell 5.1 fallback: ' + raw);
+  assert.equal(ps.detail, 'Windows PowerShell 5.1', 'Expected PowerShell 5.1 fallback detail: ' + raw);
+  assert.ok(bash && !bash.available, 'Expected Git Bash unavailable when ProgramFiles is empty: ' + raw);
+  assert.ok(bash.hint, 'Expected missing Git Bash install hint: ' + raw);
+" $termExe $emptyPf
+if ($LASTEXITCODE) { throw 'Clean-PC shell fallback simulation failed.' }
+Write-Host 'Clean-PC shell fallback simulation passed.'
 
 # 4. Install Inno Setup .exe silently and exercise installed app, CLI, web, and performance.
 $installer = Get-Item (Join-Path $winDir "dist\installer\Onboarder-$version-DEVELOPMENT-x64.exe")

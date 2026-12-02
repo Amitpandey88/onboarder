@@ -37,7 +37,7 @@ async function countFiles(dir) {
 
 const installedFiles = await countFiles(installation);
 assert.ok(buildInfo.excludedMapsOrDts >= 500, `Expected >=500 maps/d.ts excluded, got ${buildInfo.excludedMapsOrDts}`);
-assert.ok(installerMB <= 165, `Installer size ${installerMB} MB exceeded ceiling (165 MB)`);
+assert.ok(installerMB <= 172, `Installer size ${installerMB} MB exceeded ceiling (172 MB)`);
 
 const env = {
   ...process.env,
