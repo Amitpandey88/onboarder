@@ -8,3 +8,5 @@ $cli = Join-Path $installDir 'runtime/resources/workspace/desktop-bin/onboarder.
 if ($LASTEXITCODE) { throw 'Installed CLI failed.' }
 node "$PSScriptRoot/smoke.mjs" $installDir
 if ($LASTEXITCODE) { throw 'Installed desktop failed.' }
+node "$PSScriptRoot/web-smoke.mjs" $installDir
+if ($LASTEXITCODE) { throw 'Installed browser workspace failed.' }

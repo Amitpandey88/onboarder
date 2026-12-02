@@ -19,7 +19,17 @@ try {
   const page = await opened;
   await page.locator('body[data-ready="true"]').waitFor({ timeout: 60000 });
   assert.equal(await page.evaluate(() => window.onboarderDesktop.platform), 'win32');
-  assert.equal(await page.evaluate(async () => (await window.onboarderDesktop.initial()).root), root);
+  const openedPath = await page.evaluate(async () => (await window.onboarderDesktop.initial()).root);
+  const expected = await fs.stat(root, { bigint: true });
+  const actual = await fs.stat(openedPath, { bigint: true });
+  assert.deepEqual([actual.dev, actual.ino], [expected.dev, expected.ino]);
+  console.log('Rust launcher opened the selected Unicode project directory.');
+  await page.locator('#workspaceNav:not([hidden])').waitFor({ timeout: 60000 });
+  for (const view of ['explorer', 'graph', 'code', 'docs', 'intelligence', 'analysis', 'heatmap', 'insights', 'sbom', 'review', 'triage', 'diff', 'workflows', 'about']) {
+    const tab = page.locator(`#viewTabs [data-view="${view}"]`);
+    await tab.click();
+    await page.waitForFunction(name => document.querySelector(`#viewTabs [data-view="${name}"]`).classList.contains('is-active'), view);
+  }
   await page.locator('#terminalToggle').click();
   await page.getByRole('tab', { name: 'PowerShell', exact: true }).waitFor();
   for (const [kind, command, result] of [
@@ -49,6 +59,8 @@ try {
     assert.equal(output, true);
     console.log(kind + ' passed');
   }
+  await page.locator('#newChatTerminal').click();
+  await page.getByRole('tab', { name: 'Onboarder Chat', exact: true }).waitFor();
   const status = await page.evaluate(() => window.onboarderDesktop.update('status'));
   assert.equal(status.platform, 'windows-app');
   const key = 'https://fixture.invalid';

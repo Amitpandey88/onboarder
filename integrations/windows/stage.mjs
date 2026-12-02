@@ -30,6 +30,7 @@ for (const name of ['LICENSE', 'LICENSE.txt']) {
   if (await fs.stat(source).catch(() => null)) { await copy(source, 'licenses/node.txt'); break; }
 }
 for (const name of ['backend.mjs', 'clones.mjs', 'policy.mjs']) await copy(path.join(desktop, 'src', name), path.join('backend', name));
+await copy(path.join(here, 'browser.mjs'), 'browser.mjs');
 await copy(path.join(here, 'terminal.mjs'), 'backend/windows-terminal.mjs');
 await copy(path.join(here, 'target/release/terminal.exe'), 'terminal.exe');
 for (const name of ['onboarder', 'codebase-onboarder']) await copy(path.join(here, 'target/release/onboarder.exe'), 'desktop-bin/' + name + '.exe');
@@ -41,4 +42,14 @@ for (const name of ['@xterm/xterm', '@xterm/addon-fit']) {
   const dir = path.join(desktop, 'node_modules', name);
   const license = (await fs.readdir(dir)).find(f => /^licen[cs]e/i.test(f));
   await copy(path.join(dir, license), 'licenses/' + name.replace('/', '-') + '.txt');
+}
+
+const cargo = JSON.parse(execFileSync('cargo', ['metadata', '--locked', '--offline', '--format-version', '1', '--filter-platform', 'x86_64-pc-windows-msvc'], { cwd: here, encoding: 'utf8' }));
+for (const pkg of cargo.packages.filter(pkg => pkg.source)) {
+  const dir = path.dirname(pkg.manifest_path);
+  for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
+    if (entry.isFile() && /^(licen[cs]e|copying|notice)(?:[-._]|$)/i.test(entry.name)) {
+      await copy(path.join(dir, entry.name), path.join('licenses/rust', pkg.name + '-' + pkg.version, entry.name));
+    }
+  }
 }

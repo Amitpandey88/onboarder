@@ -1,5 +1,6 @@
 [Setup]
 AppId=Onboarder.Windows
+SetupIconFile=onboarder.ico
 AppName=Onboarder
 AppVersion=0.1.0
 AppPublisher=Amit Pandey
@@ -19,4 +20,4 @@ Source: "target\release\desktop.exe"; DestDir: "{app}"; DestName: "Onboarder.exe
 Source: "dist\renderer\win-unpacked\*"; DestDir: "{app}\runtime"; Flags: ignoreversion recursesubdirs createallsubdirs
 [Icons]
 Name: "{group}\Onboarder"; Filename: "{app}\Onboarder.exe"; IconFilename: "{app}\runtime\Onboarder.exe"
-Name: "{group}\Onboarder Web"; Filename: "{app}\runtime\resources\workspace\desktop-bin\onboarder.exe"; Parameters: "web"; WorkingDir: "{userdocs}"
+Name: "{group}\Onboarder Web"; Filename: "{app}\runtime\resources\workspace\node\node.exe"; Parameters: """{app}\runtime\resources\workspace\browser.mjs"""; IconFilename: "{app}\runtime\Onboarder.exe"; WorkingDir: "{userdocs}"

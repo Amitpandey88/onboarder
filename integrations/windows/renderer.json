@@ -8,5 +8,5 @@
   "asar": true,
   "npmRebuild": false,
   "afterPack": "scripts/fuses.cjs",
-  "win": { "target": "dir" }
+  "win": { "target": "dir", "icon": "../windows/onboarder.ico" }
 }

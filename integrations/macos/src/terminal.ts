@@ -18,7 +18,7 @@ export function mountTerminal(host: DesktopHost, getRoot: () => string) {
     profiles.className = 'btn btn-ghost btn-sm';
     profiles.setAttribute('aria-label', 'Shell profile');
     for (const kind of ['powershell', 'cmd', 'bash'] as const) profiles.add(new Option(labels[kind], kind));
-    try { const saved = localStorage.getItem('onboarder.windows.shell'); if (saved && [...profiles.options].some(o => o.value === saved)) profiles.value = saved; } catch {}
+    try { const saved = localStorage.getItem('onboarder.windows.shell'); if (saved && Array.from(profiles.options).some(o => o.value === saved)) profiles.value = saved; } catch {}
     profiles.onchange = () => { try { localStorage.setItem('onboarder.windows.shell', profiles.value); } catch {} };
     shellButton.before(profiles);
   }

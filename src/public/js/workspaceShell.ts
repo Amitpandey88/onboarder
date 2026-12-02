@@ -239,6 +239,7 @@ export function initWorkspaceShell(openProject: (path: string) => void) {
         el('terminalClose').onclick = () => { el('terminalPanel').hidden = true; document.body.dataset.terminal = 'false'; button.setAttribute('aria-expanded', 'false'); button.focus(); };
       }).finally(() => { button.disabled = false; button.removeAttribute('aria-busy'); });
     });
+    document.body.dataset.platform = host.platform || 'darwin';
     document.body.dataset.desktop = 'true'; el('nativeOpenBtn').hidden = false; el('pathInput').closest('section')!.querySelector('.load-card-note')!.textContent = 'Work directly in a folder on your computer. Nothing is copied.';
     el('cloneStorage').hidden = false;
     el('nativeOpenBtn').addEventListener('click', () => { busy('Opening a project…', 'Choose a folder in the dialog.'); void host.openProject().catch(error).finally(idle); });

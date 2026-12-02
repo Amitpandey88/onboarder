@@ -51,6 +51,7 @@ Core analysis runs on your machine with no account and no telemetry. Optional AI
 | **Offline Explorer** | `onboarder explore .` | Script-free interactive browsing, maps, blast radius | `update` command |
 | **Web Workspace** | `onboarder start` | Interactive maps, Change Stack, Review, Fixes, Triage, Monaco | **Settings → Updates** and a release prompt |
 | **macOS App (Preview)** | [Download `.dmg` / `.zip`](https://github.com/Amitpandey88/onboarder/releases/tag/macos-v0.1.7) | Multi-window projects, embedded PTY/Chat terminals, Keychain | GitHub Releases (`macos-v*`), SHA-256 & `codesign` swap |
+| **Windows App (x64 preview)** | [Installer and testing guide](integrations/windows/README.md) | Shared desktop workspace, Rust ConPTY tabs for PowerShell, Command Prompt, Git Bash and Chat | Windows release checks and verified installer downloads |
 | **MCP Server** | `onboarder mcp` | Exposing 18 local tools & Change Stack projections to AI IDEs | Managed via `onboarder update` |
 | **VS Code Extension** | `integrations/vscode/` | Editor-side PR triage & repository checks | Uses installed `onboarder` CLI |
 
